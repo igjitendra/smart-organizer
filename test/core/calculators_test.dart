@@ -444,4 +444,251 @@ void main() {
     expect(summary.totalReturnedCount, 1);
     expect(summary.netRupees, 200);
   });
+
+  test('inPurchase and returnIn update quantity, emit linkedPartyEntry, and reject <= 0 qty', () {
+    const item = MaterialItem(
+      itemId: 'i1',
+      storeId: 's1',
+      name: 'GI Pipe',
+      categoryId: 'pipes',
+    );
+    const variant = SizeVariant(
+      variantId: 'v1',
+      itemId: 'i1',
+      storeId: 's1',
+      binId: 'b1',
+      label: '1/2"',
+      quantity: 20,
+      unit: StockUnit.pcs,
+    );
+    const supplier = PartyProfile(
+      partyId: 'sup-1',
+      storeId: 's1',
+      name: 'Shree Traders',
+      role: PartyRole.supplier,
+    );
+    const worker = PartyProfile(
+      partyId: 'w-1',
+      storeId: 's1',
+      name: 'Ramesh',
+      role: PartyRole.worker,
+    );
+
+    final purchaseOutcome = StockCalculator.applyMovement(
+      sourceItem: item,
+      sourceVariant: variant,
+      type: MovementType.inPurchase,
+      quantity: 15,
+      party: supplier,
+      ratePerUnit: 100,
+      referenceNo: 'INV-101',
+      dateKey: '2026-12-22',
+      nowMs: 6000,
+      idGen: nextId,
+    );
+    expect(purchaseOutcome.updatedSourceVariant.quantity, 35);
+    expect(purchaseOutcome.movements.single.signedDelta, 15);
+    expect(purchaseOutcome.movements.single.toBinId, 'b1');
+    expect(
+      purchaseOutcome.linkedPartyEntry?.entryType,
+      PartyEntryType.purchaseIn,
+    );
+    expect(purchaseOutcome.linkedPartyEntry?.amount, 1500);
+    expect(purchaseOutcome.linkedPartyEntry?.quantity, 15);
+
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: item,
+        sourceVariant: variant,
+        type: MovementType.inPurchase,
+        quantity: 0,
+        dateKey: '2026-12-22',
+        nowMs: 6000,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+
+    final returnOutcome = StockCalculator.applyMovement(
+      sourceItem: item,
+      sourceVariant: purchaseOutcome.updatedSourceVariant,
+      type: MovementType.returnIn,
+      quantity: 4,
+      party: worker,
+      ratePerUnit: 0,
+      dateKey: '2026-12-22',
+      nowMs: 6100,
+      idGen: nextId,
+    );
+    expect(returnOutcome.updatedSourceVariant.quantity, 39);
+    expect(returnOutcome.movements.single.signedDelta, 4);
+    expect(
+      returnOutcome.linkedPartyEntry?.entryType,
+      PartyEntryType.materialReturned,
+    );
+    expect(returnOutcome.linkedPartyEntry?.quantity, 4);
+    expect(returnOutcome.linkedPartyEntry?.amount, 0);
+
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: item,
+        sourceVariant: variant,
+        type: MovementType.returnIn,
+        quantity: -2,
+        dateKey: '2026-12-22',
+        nowMs: 6100,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+  });
+
+  test('Same-store merge, Unassigned cross-godown transfer, and transfer/movement rejections', () {
+    const srcItem = MaterialItem(
+      itemId: 'i1',
+      storeId: 's1',
+      name: 'GI Pipe',
+      categoryId: 'pipes',
+    );
+    const srcVar = SizeVariant(
+      variantId: 'v1',
+      itemId: 'i1',
+      storeId: 's1',
+      binId: 'b1',
+      label: '1/2"',
+      quantity: 50,
+      unit: StockUnit.pcs,
+    );
+    const existingTargetVar = SizeVariant(
+      variantId: 'v2',
+      itemId: 'i1',
+      storeId: 's1',
+      binId: 'b2',
+      label: ' 1/2" ',
+      quantity: 10,
+      unit: StockUnit.pcs,
+    );
+
+    // Same-store transfer merges into existing matching SizeVariant in targetBinId
+    final merged = StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: srcVar,
+      type: MovementType.transferOut,
+      quantity: 20,
+      targetStoreId: 's1',
+      targetBinId: ' b2 ',
+      targetStoreItems: const <MaterialItem>[srcItem],
+      targetStoreVariants: const <SizeVariant>[srcVar, existingTargetVar],
+      dateKey: '2026-12-22',
+      nowMs: 7000,
+      idGen: nextId,
+    );
+    expect(merged.updatedSourceVariant.quantity, 30);
+    expect(merged.destinationVariant?.variantId, 'v2');
+    expect(merged.destinationVariant?.binId, 'b2');
+    expect(merged.destinationVariant?.quantity, 30);
+
+    // Same-store, same-bin self-transfer rejections (regular & Unassigned '')
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar,
+        type: MovementType.transferOut,
+        quantity: 5,
+        targetStoreId: 's1',
+        targetBinId: 'b1',
+        dateKey: '2026-12-22',
+        nowMs: 7100,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar.copyWith(binId: ''),
+        type: MovementType.transferOut,
+        quantity: 5,
+        targetStoreId: 's1',
+        targetBinId: '',
+        dateKey: '2026-12-22',
+        nowMs: 7100,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+
+    // Whitespace targetBinId rejection
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar,
+        type: MovementType.transferOut,
+        quantity: 5,
+        targetStoreId: 's2',
+        targetBinId: '   ',
+        dateKey: '2026-12-22',
+        nowMs: 7100,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+
+    // Cross-godown transfer into targetBinId: '' (Unassigned)
+    final crossUnassigned = StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: srcVar,
+      type: MovementType.transferOut,
+      quantity: 12,
+      targetStoreId: 's2',
+      targetBinId: '',
+      targetStoreItems: const <MaterialItem>[],
+      targetStoreVariants: const <SizeVariant>[],
+      dateKey: '2026-12-22',
+      nowMs: 7200,
+      idGen: nextId,
+    );
+    expect(crossUnassigned.destinationVariant?.storeId, 's2');
+    expect(crossUnassigned.destinationVariant?.binId, '');
+    expect(crossUnassigned.destinationVariant?.quantity, 12);
+
+    // Direct opening / transferIn / negative ratePerUnit rejections
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar,
+        type: MovementType.opening,
+        quantity: 5,
+        dateKey: '2026-12-22',
+        nowMs: 7300,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar,
+        type: MovementType.transferIn,
+        quantity: 5,
+        dateKey: '2026-12-22',
+        nowMs: 7300,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    expect(
+      () => StockCalculator.applyMovement(
+        sourceItem: srcItem,
+        sourceVariant: srcVar,
+        type: MovementType.inPurchase,
+        quantity: 5,
+        ratePerUnit: -1,
+        dateKey: '2026-12-22',
+        nowMs: 7300,
+        idGen: nextId,
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+  });
 }

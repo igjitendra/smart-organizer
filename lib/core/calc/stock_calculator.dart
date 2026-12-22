@@ -321,7 +321,9 @@ abstract final class StockCalculator {
         'Insufficient stock for transfer: available ${sourceVariant.quantity}, requested $quantity.',
       );
     }
-    if (targetBinId == null) {
+    // Spec Section 6: '' is the explicit valid "Unassigned" bin sentinel; reject null or whitespace-only.
+    if (targetBinId == null ||
+        (targetBinId.isNotEmpty && targetBinId.trim().isEmpty)) {
       throw const MovementValidationException(
         'Destination bin is required for transfer.',
       );
@@ -330,7 +332,7 @@ abstract final class StockCalculator {
     final destStoreId = (targetStoreId == null || targetStoreId.trim().isEmpty)
         ? sourceVariant.storeId
         : targetStoreId.trim();
-    final destBinId = targetBinId;
+    final destBinId = targetBinId.trim();
     final isSameStore = destStoreId == sourceVariant.storeId;
 
     if (isSameStore && destBinId == sourceVariant.binId) {
