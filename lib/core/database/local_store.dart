@@ -123,8 +123,9 @@ abstract final class LocalStore {
 
   /// Persists globally tombstoned category IDs into [settingsBox].
   static Future<void> writeDeletedCategoryIds(List<String> ids) async {
-    final unique = ids.where((id) => id.trim().isNotEmpty).toSet().toList()
-      ..sort();
+    final unique =
+        ids.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet().toList()
+          ..sort();
     await settingsBox.put('deletedCategoryIds', unique);
   }
 

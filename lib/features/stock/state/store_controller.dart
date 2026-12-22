@@ -683,6 +683,13 @@ class StoreController extends ChangeNotifier {
           excludeVariantId: variant.variantId,
         );
         if (existingDest != null) {
+          final mergedBarcode = existingDest.barcodeOrQr.trim().isNotEmpty
+              ? existingDest.barcodeOrQr
+              : variant.barcodeOrQr.trim();
+          final mergedPhotos = _mergeOrderedUniquePaths(
+            existingDest.photoPaths,
+            variant.photoPaths,
+          );
           final merged = existingDest.copyWith(
             quantity: existingDest.quantity + variant.quantity,
             minStockAlert: existingDest.minStockAlert > 0
@@ -691,10 +698,17 @@ class StoreController extends ChangeNotifier {
             unitRate: existingDest.unitRate > 0
                 ? existingDest.unitRate
                 : variant.unitRate,
+            barcodeOrQr: mergedBarcode,
+            photoPaths: mergedPhotos,
             updatedAtMs: nowMs,
           );
           await LocalStore.writeVariant(merged);
           _upsertById(_variants, merged, (v) => v.variantId);
+          await _relinkVariantReferences(
+            storeId: bin.storeId,
+            fromVariantId: variant.variantId,
+            toVariantId: existingDest.variantId,
+          );
           await LocalStore.deleteVariant(variant.variantId);
           _variants.removeWhere((v) => v.variantId == variant.variantId);
           deletedVarIds.add(variant.variantId);
@@ -1055,30 +1069,57 @@ class StoreController extends ChangeNotifier {
         'Item or variant does not exist in the specified store.',
       );
     }
+    if (sourceVariant.itemId != sourceItem.itemId) {
+      throw const MovementValidationException(
+        'Variant does not belong to the selected item.',
+      );
+    }
+
+    final rawTargetBinId = input.targetBinId;
+    if ((input.type == MovementType.returnIn ||
+            input.type == MovementType.transferOut) &&
+        rawTargetBinId != null &&
+        rawTargetBinId.isNotEmpty &&
+        rawTargetBinId.trim().isEmpty) {
+      throw MovementValidationException(
+        input.type == MovementType.returnIn
+            ? 'Return destination bin cannot be whitespace.'
+            : 'Destination bin is required for transfer.',
+      );
+    }
+
+    final trimmedTargetStoreId = input.targetStoreId?.trim();
+    final trimmedTargetBinId = rawTargetBinId?.trim();
 
     final now = input.timestamp ?? DateTime.now();
     final nowMs = now.millisecondsSinceEpoch;
     final dateKey = AppDateUtils.dayKey(now);
 
     final MovementOutcome outcome;
-    if (input.type == MovementType.returnIn && input.targetBinId != null) {
+    if (input.type == MovementType.returnIn && trimmedTargetBinId != null) {
       outcome = _applyReturnToTargetBin(
         sourceItem: sourceItem,
         sourceVariant: sourceVariant,
         input: input,
+        targetBinId: trimmedTargetBinId,
         dateKey: dateKey,
         nowMs: nowMs,
       );
     } else {
-      final target = _resolveTransferTarget(input);
+      final target = _resolveTransferTarget(
+        type: input.type,
+        sourceStoreId: input.storeId,
+        targetStoreId: trimmedTargetStoreId,
+        targetBinId: trimmedTargetBinId,
+      );
       outcome = StockCalculator.applyMovement(
         sourceItem: sourceItem,
         sourceVariant: sourceVariant,
         type: input.type,
         quantity: input.quantity,
         adjustmentTargetQty: input.adjustmentTargetQty,
-        targetStoreId: input.targetStoreId,
-        targetBinId: input.targetBinId,
+        targetStoreId: trimmedTargetStoreId,
+        targetBinId: trimmedTargetBinId,
         targetStoreItems: target.items,
         targetStoreVariants: target.variants,
         party: input.party,
@@ -1304,7 +1345,7 @@ class StoreController extends ChangeNotifier {
       await LocalStore.deleteCategory(deletedCatId);
     }
     if (_settingsController != null) {
-      await _settingsController!.mergeDeletedCategoryIds(
+      await _settingsController!.setDeletedCategoryIds(
         merged.deletedCategoryIds,
       );
     } else {
@@ -1399,25 +1440,28 @@ class StoreController extends ChangeNotifier {
   }
 
   ({List<MaterialItem> items, List<SizeVariant> variants})
-  _resolveTransferTarget(MovementInput input) {
-    if (input.type != MovementType.transferOut) {
+  _resolveTransferTarget({
+    required MovementType type,
+    required String sourceStoreId,
+    required String? targetStoreId,
+    required String? targetBinId,
+  }) {
+    if (type != MovementType.transferOut) {
       return const (items: <MaterialItem>[], variants: <SizeVariant>[]);
     }
-    final destStoreId =
-        (input.targetStoreId == null || input.targetStoreId!.trim().isEmpty)
-        ? input.storeId
-        : input.targetStoreId!.trim();
+    final destStoreId = targetStoreId == null || targetStoreId.isEmpty
+        ? sourceStoreId
+        : targetStoreId;
     if (storeById(destStoreId) == null) {
       throw MovementValidationException(
         'Destination store $destStoreId not found.',
       );
     }
-    final rawTargetBin = input.targetBinId;
-    if (rawTargetBin != null && rawTargetBin.trim().isNotEmpty) {
-      final destBin = binById(rawTargetBin.trim());
+    if (targetBinId != null && targetBinId.isNotEmpty) {
+      final destBin = binById(targetBinId);
       if (destBin == null || destBin.storeId != destStoreId) {
         throw MovementValidationException(
-          'Destination bin ${rawTargetBin.trim()} not found in destination store.',
+          'Destination bin $targetBinId not found in destination store.',
         );
       }
     }
@@ -1435,16 +1479,11 @@ class StoreController extends ChangeNotifier {
     required MaterialItem sourceItem,
     required SizeVariant sourceVariant,
     required MovementInput input,
+    required String targetBinId,
     required String dateKey,
     required int nowMs,
   }) {
-    final rawTarget = input.targetBinId!;
-    if (rawTarget.isNotEmpty && rawTarget.trim().isEmpty) {
-      throw const MovementValidationException(
-        'Return destination bin cannot be whitespace.',
-      );
-    }
-    final destBinId = rawTarget.trim();
+    final destBinId = targetBinId;
     if (destBinId.isNotEmpty) {
       final destBin = binById(destBinId);
       if (destBin == null || destBin.storeId != input.storeId) {
@@ -1663,6 +1702,42 @@ class StoreController extends ChangeNotifier {
   static int _compareMovementsDesc(StockMovement a, StockMovement b) {
     final byTime = b.createdAtMs.compareTo(a.createdAtMs);
     return byTime != 0 ? byTime : b.movementId.compareTo(a.movementId);
+  }
+
+  Future<void> _relinkVariantReferences({
+    required String storeId,
+    required String fromVariantId,
+    required String toVariantId,
+  }) async {
+    if (_khataController != null) {
+      await _khataController!.relinkVariantReferences(
+        fromVariantId: fromVariantId,
+        toVariantId: toVariantId,
+        storeId: storeId,
+      );
+      return;
+    }
+    await KhataReorderController.relinkVariantReferencesInLocalStore(
+      fromVariantId: fromVariantId,
+      toVariantId: toVariantId,
+      storeId: storeId,
+    );
+  }
+
+  static List<String> _mergeOrderedUniquePaths(
+    List<String> existing,
+    List<String> additions,
+  ) {
+    final seen = <String>{};
+    for (final raw in existing) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty) seen.add(trimmed);
+    }
+    for (final raw in additions) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty) seen.add(trimmed);
+    }
+    return List<String>.unmodifiable(seen);
   }
 
   static List<String> _mergeUnique(

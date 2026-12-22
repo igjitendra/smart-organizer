@@ -159,26 +159,27 @@ class SettingsController extends ChangeNotifier {
     await mergeDeletedCategoryIds(<String>[categoryId]);
   }
 
-  /// Merges globally deleted category IDs cleanly into [settingsBox].
-  Future<void> mergeDeletedCategoryIds(Iterable<String> ids) async {
-    final merged = <String>{
-      ..._deletedCategoryIds,
+  /// Replaces globally deleted category IDs cleanly in [settingsBox].
+  Future<void> setDeletedCategoryIds(Iterable<String> ids) async {
+    final normalized = <String>{
       ...ids.map((e) => e.trim()).where((e) => e.isNotEmpty),
     }.toList()..sort();
-    _deletedCategoryIds = List<String>.unmodifiable(merged);
+    _deletedCategoryIds = List<String>.unmodifiable(normalized);
     await LocalStore.writeDeletedCategoryIds(_deletedCategoryIds);
     notifyListeners();
+  }
+
+  /// Merges globally deleted category IDs cleanly into [settingsBox].
+  Future<void> mergeDeletedCategoryIds(Iterable<String> ids) async {
+    await setDeletedCategoryIds(<String>[..._deletedCategoryIds, ...ids]);
   }
 
   /// Removes [categoryId] from global `deletedCategoryIds` when restored/re-saved.
   Future<void> removeDeletedCategoryId(String categoryId) async {
     if (!_deletedCategoryIds.contains(categoryId)) return;
-    final updated = _deletedCategoryIds
-        .where((id) => id != categoryId)
-        .toList(growable: false);
-    _deletedCategoryIds = List<String>.unmodifiable(updated);
-    await LocalStore.writeDeletedCategoryIds(_deletedCategoryIds);
-    notifyListeners();
+    await setDeletedCategoryIds(
+      _deletedCategoryIds.where((id) => id != categoryId),
+    );
   }
 
   /// Completes onboarding, optionally persisting profile, language, default unit, and active store.

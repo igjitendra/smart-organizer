@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:smart_organizer/app/theme/app_palette.dart';
+import 'package:smart_organizer/core/calc/stock_calculator.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_entry.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_profile.dart';
@@ -608,5 +609,336 @@ void main() {
       nameEn: 'Pipes & Plumbing',
     );
     expect(restoredSettings.deletedCategoryIds, isNot(contains('pipes')));
+  });
+
+  test('deleteBin merge relinks open PartyEntry returns, updates ReorderItem.variantId, and merges barcode/photos', () async {
+    final settings = SettingsController()..load();
+    final khata = KhataReorderController()..load();
+    final store = StoreController(
+      khataController: khata,
+      settingsController: settings,
+    )..load();
+
+    final st = await store.createStore(name: 'Merge Godown', code: 'MRG');
+    final rack = await store.saveRack(
+      storeId: st.storeId,
+      name: 'Rack M',
+      code: 'RM',
+    );
+    final bin1 = await store.saveBin(
+      storeId: st.storeId,
+      rackId: rack.rackId,
+      shelfLabel: 'S1',
+      binCode: 'RM-S1',
+    );
+    final bin2 = await store.saveBin(
+      storeId: st.storeId,
+      rackId: rack.rackId,
+      shelfLabel: 'S2',
+      binCode: 'RM-S2',
+    );
+
+    final itemRes = await store.saveNewItemWithVariant(
+      storeId: st.storeId,
+      name: 'PVC Elbow',
+      categoryId: 'pipes',
+      binId: bin1.binId,
+      variantLabel: '1/2"',
+      initialQty: 20,
+      unit: StockUnit.pcs,
+      barcodeOrQr: 'QR-ELBOW-1',
+      variantPhotoPaths: <String>['/tmp/shared.jpg', '/tmp/bin1_only.jpg'],
+    );
+    final destRes = await store.addVariantToItem(
+      itemId: itemRes.item.itemId,
+      binId: bin2.binId,
+      label: '1/2"',
+      initialQty: 5,
+      unit: StockUnit.pcs,
+      barcodeOrQr: '',
+      photoPaths: <String>['/tmp/bin2_only.jpg', '/tmp/shared.jpg'],
+    );
+
+    // Second variant pair where destination already owns a non-empty barcode
+    final secondSrc = await store.addVariantToItem(
+      itemId: itemRes.item.itemId,
+      binId: bin1.binId,
+      label: '3/4"',
+      initialQty: 10,
+      unit: StockUnit.pcs,
+      barcodeOrQr: 'QR-SRC-34',
+    );
+    final secondDest = await store.addVariantToItem(
+      itemId: itemRes.item.itemId,
+      binId: bin2.binId,
+      label: '3/4"',
+      initialQty: 3,
+      unit: StockUnit.pcs,
+      barcodeOrQr: 'QR-DEST-KEEP',
+    );
+
+    final worker = await khata.saveParty(
+      storeId: st.storeId,
+      name: 'Mahesh',
+      role: PartyRole.worker,
+    );
+    final reorder = await khata.saveReorderItem(
+      storeId: st.storeId,
+      itemId: itemRes.item.itemId,
+      variantId: itemRes.variant.variantId,
+      title: 'PVC Elbow 1/2"',
+      neededQty: 12,
+    );
+
+    await store.recordMovement(
+      MovementInput(
+        storeId: st.storeId,
+        itemId: itemRes.item.itemId,
+        variantId: itemRes.variant.variantId,
+        type: MovementType.outIssue,
+        quantity: 6,
+        party: worker,
+        ratePerUnit: 0,
+      ),
+    );
+    final issuedEntry = khata.entriesForParty(worker.partyId).single;
+    expect(issuedEntry.variantId, itemRes.variant.variantId);
+    expect(
+      khata
+          .summaryForParty(worker.partyId)
+          .unreturnedMaterials
+          .single
+          .pendingQty,
+      6,
+    );
+
+    // Delete bin1 merging variants into bin2 (existingDest)
+    await store.deleteBin(bin1.binId, moveVariantsToBinId: bin2.binId);
+
+    final mergedDest = store.variantById(destRes.variant.variantId)!;
+    expect(mergedDest.quantity, 19);
+    expect(mergedDest.barcodeOrQr, 'QR-ELBOW-1');
+    expect(mergedDest.photoPaths, <String>[
+      '/tmp/bin2_only.jpg',
+      '/tmp/shared.jpg',
+      '/tmp/bin1_only.jpg',
+    ]);
+    expect(
+      store.variantById(secondDest.variant.variantId)?.barcodeOrQr,
+      'QR-DEST-KEEP',
+    );
+    expect(store.variantById(itemRes.variant.variantId), isNull);
+    expect(store.variantById(secondSrc.variant.variantId), isNull);
+
+    final updatedReorder = khata.reorderItemById(reorder.reorderId)!;
+    expect(updatedReorder.variantId, destRes.variant.variantId);
+    expect(
+      updatedReorder.updatedAtMs,
+      greaterThanOrEqualTo(reorder.updatedAtMs),
+    );
+
+    final relinkedEntry = khata.entriesForParty(worker.partyId).single;
+    expect(relinkedEntry.variantId, destRes.variant.variantId);
+    expect(
+      relinkedEntry.updatedAtMs,
+      greaterThanOrEqualTo(issuedEntry.updatedAtMs),
+    );
+
+    // Returning against existingDest decrements pending balance cleanly
+    await store.recordMovement(
+      MovementInput(
+        storeId: st.storeId,
+        itemId: itemRes.item.itemId,
+        variantId: destRes.variant.variantId,
+        type: MovementType.returnIn,
+        quantity: 4,
+        targetBinId: bin2.binId,
+        party: worker,
+      ),
+    );
+    expect(store.variantById(destRes.variant.variantId)?.quantity, 23);
+    final pendingRow = khata
+        .summaryForParty(worker.partyId)
+        .unreturnedMaterials
+        .single;
+    expect(pendingRow.variantId, destRes.variant.variantId);
+    expect(pendingRow.pendingQty, 2);
+
+    // Confirm Hive persistence of relinked PartyEntry and ReorderItem
+    final reloadedKhata = KhataReorderController()..load();
+    expect(
+      reloadedKhata.reorderItemById(reorder.reorderId)?.variantId,
+      destRes.variant.variantId,
+    );
+    expect(
+      reloadedKhata
+          .summaryForParty(worker.partyId)
+          .unreturnedMaterials
+          .single
+          .pendingQty,
+      2,
+    );
+  });
+
+  test('recordMovement rejects itemId/variantId mismatch, trims transfer IDs, and syncs category tombstones consistently', () async {
+    final settings = SettingsController()..load();
+    final khata = KhataReorderController()..load();
+    final store = StoreController(
+      khataController: khata,
+      settingsController: settings,
+    )..load();
+
+    final s1 = await store.createStore(name: 'Godown One', code: 'G1');
+    final s2 = await store.createStore(name: 'Godown Two', code: 'G2');
+    final r1 = await store.saveRack(
+      storeId: s1.storeId,
+      name: 'Rack 1',
+      code: 'R1',
+    );
+    final b1 = await store.saveBin(
+      storeId: s1.storeId,
+      rackId: r1.rackId,
+      shelfLabel: 'S1',
+      binCode: 'G1-R1-S1',
+    );
+    final r2 = await store.saveRack(
+      storeId: s2.storeId,
+      name: 'Rack 2',
+      code: 'R2',
+    );
+    final b2 = await store.saveBin(
+      storeId: s2.storeId,
+      rackId: r2.rackId,
+      shelfLabel: 'S1',
+      binCode: 'G2-R2-S1',
+    );
+
+    final itemA = await store.saveNewItemWithVariant(
+      storeId: s1.storeId,
+      name: 'Bolt M10',
+      skuOrCode: 'BOLT-M10',
+      categoryId: 'fasteners',
+      binId: b1.binId,
+      variantLabel: '50mm',
+      initialQty: 25,
+      unit: StockUnit.pcs,
+    );
+    final itemB = await store.saveNewItemWithVariant(
+      storeId: s1.storeId,
+      name: 'Nut M10',
+      skuOrCode: 'NUT-M10',
+      categoryId: 'fasteners',
+      binId: b1.binId,
+      variantLabel: 'Standard',
+      initialQty: 10,
+      unit: StockUnit.pcs,
+    );
+
+    // Mismatched itemId and variantId must throw MovementValidationException
+    await expectLater(
+      () => store.recordMovement(
+        MovementInput(
+          storeId: s1.storeId,
+          itemId: itemA.item.itemId,
+          variantId: itemB.variant.variantId,
+          type: MovementType.outIssue,
+          quantity: 2,
+        ),
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    expect(store.variantById(itemA.variant.variantId)?.quantity, 25);
+    expect(store.variantById(itemB.variant.variantId)?.quantity, 10);
+
+    // Whitespace-padded transfer targetStoreId and targetBinId work cleanly
+    final transferOutcome = await store.recordMovement(
+      MovementInput(
+        storeId: s1.storeId,
+        itemId: itemA.item.itemId,
+        variantId: itemA.variant.variantId,
+        type: MovementType.transferOut,
+        quantity: 7,
+        targetStoreId: '  ${s2.storeId}  ',
+        targetBinId: '  ${b2.binId}  ',
+      ),
+    );
+    expect(transferOutcome.movements.length, 2);
+    expect(transferOutcome.movements.first.toStoreId, s2.storeId);
+    expect(transferOutcome.movements.first.toBinId, b2.binId);
+    expect(store.variantById(itemA.variant.variantId)?.quantity, 18);
+    expect(store.variantsInBin(b2.binId).single.quantity, 7);
+
+    // Whitespace-padded returnIn targetBinId works; whitespace-only is still rejected
+    final worker = await khata.saveParty(
+      storeId: s1.storeId,
+      name: 'Karan',
+      role: PartyRole.worker,
+    );
+    await store.recordMovement(
+      MovementInput(
+        storeId: s1.storeId,
+        itemId: itemA.item.itemId,
+        variantId: itemA.variant.variantId,
+        type: MovementType.outIssue,
+        quantity: 3,
+        party: worker,
+      ),
+    );
+    await expectLater(
+      () => store.recordMovement(
+        MovementInput(
+          storeId: s1.storeId,
+          itemId: itemA.item.itemId,
+          variantId: itemA.variant.variantId,
+          type: MovementType.returnIn,
+          quantity: 1,
+          targetBinId: '   ',
+          party: worker,
+        ),
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    await store.recordMovement(
+      MovementInput(
+        storeId: s1.storeId,
+        itemId: itemA.item.itemId,
+        variantId: itemA.variant.variantId,
+        type: MovementType.returnIn,
+        quantity: 2,
+        targetBinId: '  ${b1.binId}  ',
+        party: worker,
+      ),
+    );
+    expect(store.variantById(itemA.variant.variantId)?.quantity, 17);
+    expect(
+      khata
+          .summaryForParty(worker.partyId)
+          .unreturnedMaterials
+          .single
+          .pendingQty,
+      1,
+    );
+
+    // setDeletedCategoryIds replaces prior tombstones and stays aligned across sync
+    await settings.setDeletedCategoryIds(const <String>['old-cat']);
+    expect(settings.deletedCategoryIds, const <String>['old-cat']);
+    await settings.setDeletedCategoryIds(const <String>['replaced-cat']);
+    expect(settings.deletedCategoryIds, const <String>['replaced-cat']);
+    expect(LocalStore.readDeletedCategoryIds(), const <String>['replaced-cat']);
+    final incoming = StoreSyncBundle(
+      store: s1.copyWith(
+        updatedAtMs: DateTime.now().millisecondsSinceEpoch + 1000,
+      ),
+      deletedCategoryIds: const <String>['remote-del-cat'],
+    );
+    await store.applySyncBundle(incoming);
+    expect(settings.deletedCategoryIds, const <String>[
+      'remote-del-cat',
+      'replaced-cat',
+    ]);
+    expect(LocalStore.readDeletedCategoryIds(), const <String>[
+      'remote-del-cat',
+      'replaced-cat',
+    ]);
   });
 }

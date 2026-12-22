@@ -408,6 +408,106 @@ class KhataReorderController extends ChangeNotifier {
     return List<String>.unmodifiable(removedIds);
   }
 
+  /// Re-links [PartyEntry] and [ReorderItem] references from [fromVariantId] to [toVariantId]
+  /// with refreshed `updatedAtMs`, persisting all updates to [LocalStore].
+  Future<void> relinkVariantReferences({
+    required String fromVariantId,
+    required String toVariantId,
+    String? storeId,
+  }) async {
+    final cleanFrom = fromVariantId.trim();
+    final cleanTo = toVariantId.trim();
+    if (cleanFrom.isEmpty || cleanTo.isEmpty || cleanFrom == cleanTo) {
+      return;
+    }
+
+    final cleanStoreId = storeId?.trim();
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final entriesChanged = await _relinkVariantInList<PartyEntry>(
+      records: _entries,
+      fromVariantId: cleanFrom,
+      storeId: cleanStoreId,
+      variantIdOf: (e) => e.variantId,
+      storeIdOf: (e) => e.storeId,
+      relink: (e) => e.copyWith(variantId: cleanTo, updatedAtMs: nowMs),
+      writeFn: LocalStore.writePartyEntry,
+    );
+    final reordersChanged = await _relinkVariantInList<ReorderItem>(
+      records: _reorderItems,
+      fromVariantId: cleanFrom,
+      storeId: cleanStoreId,
+      variantIdOf: (r) => r.variantId,
+      storeIdOf: (r) => r.storeId,
+      relink: (r) => r.copyWith(variantId: cleanTo, updatedAtMs: nowMs),
+      writeFn: LocalStore.writeReorderItem,
+    );
+
+    if (entriesChanged || reordersChanged) {
+      notifyListeners();
+    }
+  }
+
+  /// Re-links [PartyEntry] and [ReorderItem] references directly in [LocalStore]
+  /// when no [KhataReorderController] instance is attached.
+  static Future<void> relinkVariantReferencesInLocalStore({
+    required String fromVariantId,
+    required String toVariantId,
+    String? storeId,
+  }) async {
+    final cleanFrom = fromVariantId.trim();
+    final cleanTo = toVariantId.trim();
+    if (cleanFrom.isEmpty || cleanTo.isEmpty || cleanFrom == cleanTo) {
+      return;
+    }
+
+    final cleanStoreId = storeId?.trim();
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    await _relinkVariantInList<PartyEntry>(
+      records: LocalStore.readPartyEntries(),
+      fromVariantId: cleanFrom,
+      storeId: cleanStoreId,
+      variantIdOf: (e) => e.variantId,
+      storeIdOf: (e) => e.storeId,
+      relink: (e) => e.copyWith(variantId: cleanTo, updatedAtMs: nowMs),
+      writeFn: LocalStore.writePartyEntry,
+    );
+    await _relinkVariantInList<ReorderItem>(
+      records: LocalStore.readReorderItems(),
+      fromVariantId: cleanFrom,
+      storeId: cleanStoreId,
+      variantIdOf: (r) => r.variantId,
+      storeIdOf: (r) => r.storeId,
+      relink: (r) => r.copyWith(variantId: cleanTo, updatedAtMs: nowMs),
+      writeFn: LocalStore.writeReorderItem,
+    );
+  }
+
+  static Future<bool> _relinkVariantInList<T>({
+    required List<T> records,
+    required String fromVariantId,
+    required String? storeId,
+    required String? Function(T) variantIdOf,
+    required String Function(T) storeIdOf,
+    required T Function(T) relink,
+    required Future<void> Function(T) writeFn,
+  }) async {
+    var changed = false;
+    for (var i = 0; i < records.length; i++) {
+      final record = records[i];
+      if (variantIdOf(record) != fromVariantId) continue;
+      if (storeId != null &&
+          storeId.isNotEmpty &&
+          storeIdOf(record) != storeId) {
+        continue;
+      }
+      final updated = relink(record);
+      await writeFn(updated);
+      records[i] = updated;
+      changed = true;
+    }
+    return changed;
+  }
+
   Future<void> _appendStoreTombstones({
     required String storeId,
     List<String> partyIds = const <String>[],
