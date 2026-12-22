@@ -1,0 +1,65 @@
+name: Build Android APK & AAB
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feat/smart-organizer
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Flutter 3.41.9
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test --timeout 60s -r expanded
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Build release App Bundle
+        run: flutter build appbundle --release
+
+      - name: Rename release outputs
+        run: |
+          mkdir -p release_outputs
+          cp build/app/outputs/flutter-apk/app-release.apk release_outputs/SmartOrganizer.apk
+          cp build/app/outputs/bundle/release/app-release.aab release_outputs/SmartOrganizer.aab
+
+      - name: Upload SmartOrganizer APK & AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartOrganizer-Android-Release
+          path: |
+            release_outputs/SmartOrganizer.apk
+            release_outputs/SmartOrganizer.aab
+          if-no-files-found: error
