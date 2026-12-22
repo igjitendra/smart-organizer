@@ -1,0 +1,11 @@
+-keepattributes Exceptions,InnerClasses,Signature,Deprecated,SourceFile,LineNumberTable,*Annotation*,EnclosingMethod
+-keep class com.procsctools.smartorganizer.** { *; }
+-keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.core.content.FileProvider$* { *; }
+-keep class io.flutter.app.** { *; }
+-keep class io.flutter.plugin.** { *; }
+-keep class io.flutter.embedding.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn javax.xml.stream.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.codehaus.**
