@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../lib/core/calc/party_khata_calculator.dart';
 import '../lib/core/calc/stock_calculator.dart';
 import '../lib/core/utils/date_utils.dart';
@@ -5,6 +7,8 @@ import '../lib/core/utils/formatters.dart';
 import '../lib/features/khata_reorder/data/party_entry.dart';
 import '../lib/features/khata_reorder/data/party_profile.dart';
 import '../lib/features/khata_reorder/data/reorder_item.dart';
+import '../lib/features/locations_sync/sync/store_lan_sync_service.dart';
+import '../lib/features/locations_sync/sync/store_sync_codec.dart';
 import '../lib/features/stock/data/godown_store.dart';
 import '../lib/features/stock/data/material_category.dart';
 import '../lib/features/stock/data/material_item.dart';
@@ -38,7 +42,7 @@ void _expectThrowsValidation(void Function() fn, String label) {
   }
 }
 
-void main() {
+Future<void> main() async {
   // AppFormatters checks
   _expectEqual(
     AppFormatters.formatNumber(125000),
@@ -821,8 +825,16 @@ void main() {
     nowMs: 5100,
     idGen: nextId,
   );
-  _expectEqual(purchaseIn.updatedSourceVariant.quantity, 125.0, 'inPurchase.qty');
-  _expectEqual(purchaseIn.movements.single.signedDelta, 25.0, 'inPurchase.delta');
+  _expectEqual(
+    purchaseIn.updatedSourceVariant.quantity,
+    125.0,
+    'inPurchase.qty',
+  );
+  _expectEqual(
+    purchaseIn.movements.single.signedDelta,
+    25.0,
+    'inPurchase.delta',
+  );
   _expectEqual(purchaseIn.movements.single.toBinId, 'b1', 'inPurchase.toBinId');
   _expectEqual(
     purchaseIn.linkedPartyEntry?.entryType,
@@ -1040,5 +1052,713 @@ void main() {
     'negativeRatePerUnitRejected',
   );
 
-  print('ALL PURE DART CHECKS PASSED (Task 1 + Task 2 + Task 3)');
+  // Task 4: StoreSyncCodec, mergeBundles reconciliation, QR limits, and LAN sync
+  await _verifyTask4Sync();
+
+  print('ALL PURE DART CHECKS PASSED (Task 1 + Task 2 + Task 3 + Task 4)');
+}
+
+Future<void> _verifyTask4Sync() async {
+  // 1. Initial peer variant import (no double-counting + photo stripping)
+  const emptyLocal = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+  );
+  const incomingInitial = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    racks: <StorageRack>[
+      StorageRack(
+        rackId: 'r1',
+        storeId: 's1',
+        name: 'Rack A',
+        code: 'RA',
+        photoPaths: <String>['/remote/rack.jpg'],
+        updatedAtMs: 500,
+      ),
+    ],
+    bins: <StorageBin>[
+      StorageBin(
+        binId: 'b1',
+        storeId: 's1',
+        rackId: 'r1',
+        shelfLabel: 'S1',
+        binCode: 'RA-S1',
+        photoPaths: <String>['/local/bin.jpg', '/remote/bin.jpg'],
+        updatedAtMs: 500,
+      ),
+    ],
+    categories: <MaterialCategory>[
+      MaterialCategory(
+        categoryId: 'custom-1',
+        nameEn: 'Welding',
+        nameHi: 'वेल्डिंग',
+        isBuiltIn: false,
+        updatedAtMs: 500,
+      ),
+    ],
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i1',
+        storeId: 's1',
+        name: 'Rod',
+        categoryId: 'custom-1',
+        photoPaths: <String>['/remote/only.jpg'],
+        updatedAtMs: 500,
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: 'b1',
+        label: '10mm',
+        quantity: 40,
+        unit: StockUnit.pcs,
+        updatedAtMs: 500,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm1',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.opening,
+        quantity: 40,
+        signedDelta: 40,
+        balanceBefore: 0,
+        balanceAfter: 40,
+        toBinId: 'b1',
+        dateKey: '2026-12-22',
+        createdAtMs: 500,
+        updatedAtMs: 500,
+      ),
+    ],
+  );
+  final initialMerge = StoreSyncCodec.mergeBundles(
+    local: emptyLocal,
+    incoming: incomingInitial,
+    localFileExists: (path) => path == '/local/bin.jpg',
+  );
+  _expectEqual(
+    initialMerge.merged.variants.single.quantity,
+    40.0,
+    'initialMerge.qty',
+  );
+  _expectEqual(
+    initialMerge.merged.items.single.photoPaths.length,
+    0,
+    'initialMerge.itemPhotos',
+  );
+  _expectEqual(
+    initialMerge.merged.racks.single.photoPaths.length,
+    0,
+    'initialMerge.rackPhotos',
+  );
+  _expectEqual(
+    initialMerge.merged.bins.single.photoPaths.length,
+    1,
+    'initialMerge.binPhotos',
+  );
+  _expectEqual(
+    initialMerge.strippedRemotePhotos,
+    3,
+    'initialMerge.strippedRemotePhotos',
+  );
+  _expectEqual(initialMerge.addedItems, 1, 'initialMerge.addedItems');
+  _expectEqual(initialMerge.addedMovements, 1, 'initialMerge.addedMovements');
+  _expectEqual(
+    initialMerge.merged.categories.single.categoryId,
+    'custom-1',
+    'initialMerge.categoryId',
+  );
+
+  final repeatMerge = StoreSyncCodec.mergeBundles(
+    local: initialMerge.merged,
+    incoming: incomingInitial,
+    localFileExists: (path) => path == '/local/bin.jpg',
+  );
+  _expectEqual(
+    repeatMerge.merged.variants.single.quantity,
+    40.0,
+    'repeatMerge.qty',
+  );
+  _expectEqual(repeatMerge.addedItems, 0, 'repeatMerge.addedItems');
+  _expectEqual(repeatMerge.addedMovements, 0, 'repeatMerge.addedMovements');
+
+  // 2. Concurrent Adjustment vs peer OUT reconciliation & bidirectional convergence
+  const adjLocal = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i1',
+        storeId: 's1',
+        name: 'Pipe',
+        categoryId: 'pipes',
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: '',
+        label: '1"',
+        quantity: 10,
+        unit: StockUnit.pcs,
+        updatedAtMs: 2000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-adj',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.adjustment,
+        quantity: 5,
+        signedDelta: -5,
+        balanceBefore: 15,
+        balanceAfter: 10,
+        dateKey: '2026-12-22',
+        createdAtMs: 2000,
+        updatedAtMs: 2000,
+      ),
+    ],
+  );
+  const adjPeer = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i1',
+        storeId: 's1',
+        name: 'Pipe',
+        categoryId: 'pipes',
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: '',
+        label: '1"',
+        quantity: 3,
+        unit: StockUnit.pcs,
+        updatedAtMs: 3000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-old-out',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.outIssue,
+        quantity: 4,
+        signedDelta: -4,
+        balanceBefore: 15,
+        balanceAfter: 11,
+        dateKey: '2026-12-22',
+        createdAtMs: 1500,
+        updatedAtMs: 1500,
+      ),
+      StockMovement(
+        movementId: 'm-new-out',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.outIssue,
+        quantity: 12,
+        signedDelta: -12,
+        balanceBefore: 15,
+        balanceAfter: 3,
+        dateKey: '2026-12-22',
+        createdAtMs: 3000,
+        updatedAtMs: 3000,
+      ),
+    ],
+  );
+
+  final adjFwd = StoreSyncCodec.mergeBundles(
+    local: adjLocal,
+    incoming: adjPeer,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(adjFwd.merged.variants.single.quantity, 0.0, 'adjFwd.qty');
+  _expectEqual(adjFwd.clampedConflictCount, 1, 'adjFwd.clamped');
+
+  final adjRev = StoreSyncCodec.mergeBundles(
+    local: adjPeer,
+    incoming: adjLocal,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(adjRev.merged.variants.single.quantity, 0.0, 'adjRev.qty');
+  _expectEqual(adjRev.clampedConflictCount, 1, 'adjRev.clamped');
+
+  // Non-clamping convergence + same-timestamp deterministic movementId tie-break
+  const nonClampA = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        label: '1"',
+        quantity: 10,
+        updatedAtMs: 2000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-b-adj',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.adjustment,
+        quantity: 5,
+        signedDelta: -5,
+        balanceBefore: 15,
+        balanceAfter: 10,
+        dateKey: '2026-12-22',
+        createdAtMs: 2000,
+        updatedAtMs: 2000,
+      ),
+    ],
+  );
+  const nonClampB = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        label: '1"',
+        quantity: 14,
+        updatedAtMs: 2500,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-a-tie',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.inPurchase,
+        quantity: 2,
+        signedDelta: 2,
+        dateKey: '2026-12-22',
+        createdAtMs: 2000,
+        updatedAtMs: 2000,
+      ),
+      StockMovement(
+        movementId: 'm-c-tie',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.inPurchase,
+        quantity: 4,
+        signedDelta: 4,
+        dateKey: '2026-12-22',
+        createdAtMs: 2000,
+        updatedAtMs: 2000,
+      ),
+      StockMovement(
+        movementId: 'm-d-later',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.outIssue,
+        quantity: 3,
+        signedDelta: -3,
+        dateKey: '2026-12-22',
+        createdAtMs: 2500,
+        updatedAtMs: 2500,
+      ),
+    ],
+  );
+  final ncAB = StoreSyncCodec.mergeBundles(
+    local: nonClampA,
+    incoming: nonClampB,
+    localFileExists: (_) => true,
+  );
+  final ncBA = StoreSyncCodec.mergeBundles(
+    local: nonClampB,
+    incoming: nonClampA,
+    localFileExists: (_) => true,
+  );
+  // m-a-tie < m-b-adj (ignored), m-c-tie > m-b-adj (+4), m-d-later (-3) => 10 + 4 - 3 = 11
+  _expectEqual(ncAB.merged.variants.single.quantity, 11.0, 'ncAB.qty');
+  _expectEqual(ncBA.merged.variants.single.quantity, 11.0, 'ncBA.qty');
+  _expectEqual(ncAB.clampedConflictCount, 0, 'ncAB.clamped');
+
+  // 3. Tombstones, cascade deletions & commutative LWW
+  const tombA = StoreSyncBundle(
+    store: GodownStore(
+      storeId: 's1',
+      name: 'Main',
+      code: 'M',
+      deletedItemIds: <String>['i-del'],
+      deletedPartyIds: <String>['p-del'],
+      deletedRackIds: <String>['r-del'],
+      deletedBinIds: <String>['b-del'],
+      deletedVariantIds: <String>['v-del-only'],
+      deletedPartyEntryIds: <String>['pe-del-only'],
+      deletedReorderIds: <String>['ro-del-only'],
+      updatedAtMs: 1000,
+    ),
+    categories: <MaterialCategory>[
+      MaterialCategory(categoryId: 'cat-del', nameEn: 'Old', updatedAtMs: 1000),
+      MaterialCategory(
+        categoryId: 'cat-keep',
+        nameEn: 'Old Cat',
+        updatedAtMs: 1000,
+      ),
+    ],
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i-keep',
+        storeId: 's1',
+        name: 'Alpha',
+        updatedAtMs: 1500,
+      ),
+    ],
+  );
+  const tombB = StoreSyncBundle(
+    store: GodownStore(
+      storeId: 's1',
+      name: 'Updated Main',
+      code: 'MAIN',
+      updatedAtMs: 2000,
+    ),
+    racks: <StorageRack>[
+      StorageRack(
+        rackId: 'r-del',
+        storeId: 's1',
+        name: 'Del Rack',
+        updatedAtMs: 9000,
+      ),
+    ],
+    bins: <StorageBin>[
+      StorageBin(
+        binId: 'b-del',
+        storeId: 's1',
+        rackId: 'r1',
+        shelfLabel: 'Del Bin',
+        updatedAtMs: 9000,
+      ),
+    ],
+    categories: <MaterialCategory>[
+      MaterialCategory(
+        categoryId: 'cat-keep',
+        nameEn: 'New Cat',
+        updatedAtMs: 2000,
+      ),
+    ],
+    deletedCategoryIds: <String>['cat-del'],
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i-del',
+        storeId: 's1',
+        name: 'Ghost',
+        updatedAtMs: 9000,
+      ),
+      MaterialItem(
+        itemId: 'i-keep',
+        storeId: 's1',
+        name: 'Beta',
+        updatedAtMs: 1500,
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v-cascade',
+        itemId: 'i-del',
+        storeId: 's1',
+        label: 'X',
+        quantity: 9,
+        updatedAtMs: 9000,
+      ),
+      SizeVariant(
+        variantId: 'v-del-only',
+        itemId: 'i-keep',
+        storeId: 's1',
+        label: 'Y',
+        quantity: 5,
+        updatedAtMs: 9000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-cascade',
+        storeId: 's1',
+        itemId: 'i-del',
+        variantId: 'v-cascade',
+        type: MovementType.opening,
+        quantity: 9,
+        signedDelta: 9,
+        dateKey: '2026-12-22',
+      ),
+    ],
+    parties: <PartyProfile>[
+      PartyProfile(
+        partyId: 'p-del',
+        storeId: 's1',
+        name: 'Del Party',
+        updatedAtMs: 9000,
+      ),
+    ],
+    partyEntries: <PartyEntry>[
+      PartyEntry(
+        entryId: 'pe-cascade',
+        storeId: 's1',
+        partyId: 'p-del',
+        entryType: PartyEntryType.cashPaid,
+        amount: 50,
+        dateKey: '2026-12-22',
+      ),
+      PartyEntry(
+        entryId: 'pe-del-only',
+        storeId: 's1',
+        partyId: 'p-keep',
+        entryType: PartyEntryType.cashPaid,
+        amount: 10,
+        dateKey: '2026-12-22',
+      ),
+    ],
+    reorderItems: <ReorderItem>[
+      ReorderItem(
+        reorderId: 'ro-cascade',
+        storeId: 's1',
+        itemId: 'i-del',
+        title: 'Cascade',
+      ),
+      ReorderItem(
+        reorderId: 'ro-del-only',
+        storeId: 's1',
+        title: 'Del Reorder',
+      ),
+    ],
+  );
+  final tombAB = StoreSyncCodec.mergeBundles(
+    local: tombA,
+    incoming: tombB,
+    localFileExists: (_) => true,
+  );
+  final tombBA = StoreSyncCodec.mergeBundles(
+    local: tombB,
+    incoming: tombA,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(tombAB.merged.store.name, 'Updated Main', 'tomb.store.name');
+  _expectEqual(tombAB.merged.racks.length, 0, 'tomb.racks');
+  _expectEqual(tombAB.merged.bins.length, 0, 'tomb.bins');
+  _expectEqual(
+    tombAB.merged.categories.single.nameEn,
+    'New Cat',
+    'tomb.category',
+  );
+  _expectEqual(tombAB.merged.items.length, 1, 'tomb.items');
+  _expectEqual(tombAB.merged.variants.length, 0, 'tomb.variants');
+  _expectEqual(tombAB.merged.movements.length, 0, 'tomb.movements');
+  _expectEqual(tombAB.merged.parties.length, 0, 'tomb.parties');
+  _expectEqual(tombAB.merged.partyEntries.length, 0, 'tomb.partyEntries');
+  _expectEqual(tombAB.merged.reorderItems.length, 0, 'tomb.reorderItems');
+  _expectEqual(
+    tombAB.merged.items.single.name,
+    tombBA.merged.items.single.name,
+    'tomb.tieCommutative',
+  );
+
+  // 4. Snapshot QR & Live Sync QR + capacity guards
+  const qrBundle = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(itemId: 'i1', storeId: 's1', name: 'Bolt'),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        label: 'M8',
+        quantity: 25,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm1',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.opening,
+        quantity: 25,
+        signedDelta: 25,
+        dateKey: '2026-12-22',
+      ),
+    ],
+  );
+  final snap = StoreSyncCodec.encodeSnapshotQr(qrBundle);
+  _expectTrue(snap.startsWith('so-snap://'), 'snap.prefix');
+  final decodedSnap = StoreSyncCodec.decodeSnapshotQr(snap);
+  _expectTrue(decodedSnap != null, 'snap.decoded');
+  _expectEqual(decodedSnap?.variants.single.quantity, 25.0, 'snap.qty');
+  _expectEqual(decodedSnap?.movements.single.movementId, 'm1', 'snap.mv');
+  _expectEqual(StoreSyncCodec.decodeSnapshotQr('bad'), null, 'snap.bad');
+
+  const endpoint = StoreLiveSyncEndpoint(
+    hosts: <String>['192.168.43.1', '10.0.0.2'],
+    port: 45123,
+    token: 'tok-xyz',
+    storeId: 's1',
+    storeName: 'Main',
+  );
+  final liveQr = StoreSyncCodec.encodeLiveSyncQr(endpoint);
+  _expectTrue(liveQr.startsWith('so-sync://'), 'live.prefix');
+  final decodedLive = StoreSyncCodec.decodeLiveSyncQr(liveQr);
+  _expectEqual(decodedLive?.port, 45123, 'live.port');
+  _expectEqual(decodedLive?.token, 'tok-xyz', 'live.token');
+  _expectEqual(decodedLive?.hosts.length, 2, 'live.hosts');
+  _expectEqual(
+    StoreSyncCodec.decodeLiveSyncQr('so-sync://bad'),
+    null,
+    'live.bad',
+  );
+
+  var threwVariantLimit = false;
+  try {
+    StoreSyncCodec.encodeSnapshotQr(
+      StoreSyncBundle(
+        store: const GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+        variants: List<SizeVariant>.generate(
+          125,
+          (i) => SizeVariant(
+            variantId: 'v$i',
+            itemId: 'i1',
+            storeId: 's1',
+            label: 'S$i',
+          ),
+        ),
+      ),
+    );
+  } on QrCapacityExceededException {
+    threwVariantLimit = true;
+  }
+  _expectTrue(threwVariantLimit, 'qr.maxVariants');
+
+  var threwByteLimit = false;
+  try {
+    StoreSyncCodec.encodeSnapshotQr(
+      StoreSyncBundle(
+        store: const GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+        movements: List<StockMovement>.generate(
+          120,
+          (i) => StockMovement(
+            movementId: 'mv-$i-unique-$i-${i * 97}',
+            storeId: 's1',
+            itemId: 'i1',
+            variantId: 'v1',
+            type: MovementType.inPurchase,
+            quantity: i + 1,
+            signedDelta: i + 1,
+            note: 'Unique invoice batch-$i-${i * 7919}',
+            dateKey: '2026-12-22',
+            createdAtMs: 1000 + i,
+          ),
+        ),
+      ),
+    );
+  } on QrCapacityExceededException {
+    threwByteLimit = true;
+  }
+  _expectTrue(threwByteLimit, 'qr.maxQrBytes');
+
+  // 5. Loopback LAN Sync Server & Client
+  var hostBundle = const StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i-host',
+        storeId: 's1',
+        name: 'Host Item',
+        updatedAtMs: 100,
+      ),
+    ],
+  );
+  final server = await StoreLanSyncServer.start(
+    storeId: 's1',
+    storeName: 'Main',
+    bindAddress: InternetAddress.loopbackIPv4,
+    advertisedHosts: const <String>['127.0.0.1'],
+    token: 'loopback-token-99',
+    onExchange: (incoming) {
+      final merged = StoreSyncCodec.mergeBundles(
+        local: hostBundle,
+        incoming: incoming,
+        localFileExists: (_) => true,
+      );
+      hostBundle = merged.merged;
+      return hostBundle;
+    },
+  );
+  try {
+    const peerBundle = StoreSyncBundle(
+      store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+      items: <MaterialItem>[
+        MaterialItem(
+          itemId: 'i-peer',
+          storeId: 's1',
+          name: 'Peer Item',
+          updatedAtMs: 200,
+        ),
+      ],
+    );
+
+    var threw401 = false;
+    try {
+      await StoreLanSyncClient.syncWithHost(
+        host: '127.0.0.1',
+        port: server.port,
+        token: 'wrong-token',
+        localBundle: peerBundle,
+      );
+    } on StoreLanSyncException catch (e) {
+      threw401 = e.statusCode == 401;
+    }
+    _expectTrue(threw401, 'lanSync.rejectsBadToken');
+
+    var threwMismatch = false;
+    try {
+      await StoreLanSyncClient.syncWithHost(
+        host: '127.0.0.1',
+        port: server.port,
+        token: server.token,
+        localBundle: const StoreSyncBundle(
+          store: GodownStore(storeId: 'other-store', name: 'Other', code: 'O'),
+        ),
+      );
+    } on StoreLanSyncException catch (e) {
+      threwMismatch = e.statusCode == 409;
+    }
+    _expectTrue(threwMismatch, 'lanSync.rejectsStoreMismatch');
+
+    final responseBundle = await StoreLanSyncClient.syncWithEndpoint(
+      endpoint: server.endpoint,
+      localBundle: peerBundle,
+      compressRequest: true,
+    );
+    _expectEqual(responseBundle.items.length, 2, 'lanSync.peerItems');
+    _expectEqual(hostBundle.items.length, 2, 'lanSync.hostItems');
+    _expectTrue(
+      server.recentLogs.any((e) => !e.isError),
+      'lanSync.serverLogged',
+    );
+    _expectEqual(
+      StoreSyncCodec.decodeLiveSyncQr(server.qrPayload)?.token,
+      server.token,
+      'lanSync.qrPayload',
+    );
+  } finally {
+    await server.stop();
+  }
 }
