@@ -1047,7 +1047,7 @@ class StoreController extends ChangeNotifier {
 
     final List<String> deletedReorderIds;
     if (_khataController != null) {
-      deletedReorderIds = await _khataController!.deleteReorderItemsForItem(
+      deletedReorderIds = await _khataController.deleteReorderItemsForItem(
         itemId: itemId,
         variantIds: variantIds,
       );
@@ -1196,7 +1196,7 @@ class StoreController extends ChangeNotifier {
 
     if (input.party != null && outcome.linkedPartyEntry != null) {
       if (_khataController != null) {
-        await _khataController!.ingestLinkedMovement(
+        await _khataController.ingestLinkedMovement(
           outcome.movements.first,
           sourceItem,
           sourceVariant,
@@ -1258,17 +1258,17 @@ class StoreController extends ChangeNotifier {
         .toList(growable: false);
 
     final parties = _khataController != null
-        ? _khataController!.partiesForStore(storeId)
+        ? _khataController.partiesForStore(storeId)
         : LocalStore.readParties()
               .where((p) => p.storeId == storeId)
               .toList(growable: false);
     final partyEntries = _khataController != null
-        ? _khataController!.entriesForStore(storeId)
+        ? _khataController.entriesForStore(storeId)
         : LocalStore.readPartyEntries()
               .where((e) => e.storeId == storeId)
               .toList(growable: false);
     final reorderItems = _khataController != null
-        ? _khataController!.reorderItemsForStore(storeId)
+        ? _khataController.reorderItemsForStore(storeId)
         : LocalStore.readReorderItems()
               .where((r) => r.storeId == storeId)
               .toList(growable: false);
@@ -1783,7 +1783,7 @@ class StoreController extends ChangeNotifier {
     required String toVariantId,
   }) async {
     if (_khataController != null) {
-      await _khataController!.relinkVariantReferences(
+      await _khataController.relinkVariantReferences(
         fromVariantId: fromVariantId,
         toVariantId: toVariantId,
         storeId: storeId,

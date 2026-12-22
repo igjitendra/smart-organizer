@@ -1,7 +1,6 @@
 import 'package:smart_organizer/features/khata_reorder/data/party_entry.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_profile.dart';
 import 'package:smart_organizer/features/stock/data/material_category.dart';
-import 'package:smart_organizer/features/stock/data/size_variant.dart';
 import 'package:smart_organizer/features/stock/data/stock_movement.dart';
 import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 

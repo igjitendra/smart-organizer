@@ -817,7 +817,7 @@ abstract final class StoreSyncCodec {
       };
 
   static List<String> _unionIds(List<String> first, List<String> second) {
-    final set = LinkedHashSet<String>();
+    final set = <String>{};
     for (final id in first) {
       if (id.isNotEmpty) set.add(id);
     }

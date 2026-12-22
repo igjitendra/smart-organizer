@@ -3,7 +3,6 @@ import 'package:smart_organizer/app/theme/app_palette.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
 import 'package:smart_organizer/core/i18n/app_strings.dart';
 import 'package:smart_organizer/core/utils/map_read.dart';
-import 'package:smart_organizer/features/stock/data/size_variant.dart';
 import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 
 /// Workspace classification selected during onboarding or in Settings.

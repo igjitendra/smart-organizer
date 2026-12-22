@@ -78,8 +78,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   }
 }
 
-/// Convenient BuildContext accessor for [AppTokens].
+/// Convenient BuildContext accessor for [AppTokens] and [ColorScheme].
 extension AppTokensContext on BuildContext {
+  ColorScheme get colors => Theme.of(this).colorScheme;
+
   AppTokens get tokens {
     final theme = Theme.of(this);
     return theme.extension<AppTokens>() ??

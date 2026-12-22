@@ -11,7 +11,6 @@ import 'package:smart_organizer/features/khata_reorder/state/khata_reorder_contr
 import 'package:smart_organizer/features/locations_sync/widgets/manage_store_sheet.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/stock/data/material_category.dart';
-import 'package:smart_organizer/features/stock/data/size_variant.dart';
 import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 import 'package:smart_organizer/services/backup_service.dart';

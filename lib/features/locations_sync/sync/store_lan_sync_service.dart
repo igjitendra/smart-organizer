@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -185,7 +184,7 @@ class StoreLanSyncServer {
       return byScore != 0 ? byScore : a.ip.compareTo(b.ip);
     });
 
-    final unique = LinkedHashSet<String>();
+    final unique = <String>{};
     for (final candidate in candidates) {
       unique.add(candidate.ip);
     }

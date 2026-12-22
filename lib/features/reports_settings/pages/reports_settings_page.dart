@@ -61,8 +61,9 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - Stock Report',
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(context, strings.pdfExportFailed, isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }
@@ -98,8 +99,9 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - Movement Challan',
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(context, strings.pdfExportFailed, isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }
@@ -130,8 +132,9 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - QR Bin Stickers',
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(context, strings.pdfExportFailed, isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }

@@ -194,10 +194,12 @@ class _StoreQrScannerSheetState extends State<StoreQrScannerSheet> {
     if (picked == null || !mounted) return;
     final capture = await _scanner.analyzeImage(picked.path);
     if (!mounted) return;
-    final code = capture?.barcodes
-        .map((b) => b.rawValue)
-        .whereType<String>()
-        .firstWhere((v) => v.trim().isNotEmpty, orElse: () => '');
+    final code = capture == null
+        ? ''
+        : capture.barcodes
+              .map((b) => b.rawValue)
+              .whereType<String>()
+              .firstWhere((v) => v.trim().isNotEmpty, orElse: () => '');
     if (code.isEmpty) {
       setState(() => _statusMsg = strings.galleryNoQrFound);
       return;
