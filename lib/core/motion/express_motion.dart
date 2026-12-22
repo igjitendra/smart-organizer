@@ -47,11 +47,7 @@ class ExpressSpring extends Curve {
   double transformInternal(double t) {
     final damping = 2.0 * ratio * math.sqrt(stiffness);
     final sim = SpringSimulation(
-      SpringDescription(
-        mass: 1.0,
-        stiffness: stiffness,
-        damping: damping,
-      ),
+      SpringDescription(mass: 1.0, stiffness: stiffness, damping: damping),
       0.0,
       1.0,
       0.0,
@@ -149,23 +145,12 @@ class _EntranceState extends State<Entrance>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
-    _opacity = CurvedAnimation(
-      parent: _controller,
-      curve: Express.settle,
-    );
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _opacity = CurvedAnimation(parent: _controller, curve: Express.settle);
     _slide = Tween<Offset>(
       begin: Offset(0, widget.offsetY),
       end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Express.emphasized,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: _controller, curve: Express.emphasized));
 
     if (widget.delay == Duration.zero) {
       _controller.forward();
@@ -189,10 +174,7 @@ class _EntranceState extends State<Entrance>
       builder: (context, child) {
         return Opacity(
           opacity: _opacity.value,
-          child: Transform.translate(
-            offset: _slide.value,
-            child: child,
-          ),
+          child: Transform.translate(offset: _slide.value, child: child),
         );
       },
       child: widget.child,

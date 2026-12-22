@@ -1,10 +1,7 @@
 /// Pure-Dart Indian number, quantity, currency, and dimension formatters.
 abstract final class AppFormatters {
   /// Formats [value] with Indian lakh/crore comma grouping.
-  static String formatNumber(
-    double value, {
-    bool decimalIfNeeded = true,
-  }) {
+  static String formatNumber(double value, {bool decimalIfNeeded = true}) {
     if (!value.isFinite) return '0';
     final isNegative = value < 0;
     final abs = value.abs();

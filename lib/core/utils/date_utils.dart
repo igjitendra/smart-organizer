@@ -93,25 +93,19 @@ abstract final class AppDateUtils {
   static DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
   /// Formats [year] and 1-based [month] as e.g. `December 2026` or `दिसंबर 2026`.
-  static String formatMonthYear(
-    int year,
-    int month, {
-    bool hindi = false,
-  }) {
+  static String formatMonthYear(int year, int month, {bool hindi = false}) {
     final index = (month - 1).clamp(0, 11);
     final label = hindi ? _hiMonthsFull[index] : _enMonthsFull[index];
     return '$label $year';
   }
 
   /// Formats a `yyyy-MM-dd` [dateKey] as e.g. `22 Dec 2026` or `22 दिस 2026`.
-  static String formatShortDate(
-    String dateKey, {
-    bool hindi = false,
-  }) {
+  static String formatShortDate(String dateKey, {bool hindi = false}) {
     final dt = tryParseDayKey(dateKey);
     if (dt == null) return dateKey;
-    final monthName =
-        hindi ? _hiMonthsShort[dt.month - 1] : _enMonthsShort[dt.month - 1];
+    final monthName = hindi
+        ? _hiMonthsShort[dt.month - 1]
+        : _enMonthsShort[dt.month - 1];
     final day = dt.day.toString().padLeft(2, '0');
     return '$day $monthName ${dt.year}';
   }

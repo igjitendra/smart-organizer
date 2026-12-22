@@ -7,18 +7,19 @@ import 'package:smart_organizer/core/motion/express_motion.dart';
 /// Material 3 light & dark themes aligned with Lebar's Industrial Clarity design.
 abstract final class AppTheme {
   static ThemeData light(Color accent) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: Brightness.light,
-      primary: accent,
-      surface: AppPalette.lightCard,
-    ).copyWith(
-      surfaceContainerLowest: AppPalette.lightCard,
-      surfaceContainerLow: AppPalette.lightBackground,
-      surfaceContainer: AppPalette.lightElevated,
-      surfaceContainerHigh: AppPalette.lightElevated,
-      outlineVariant: AppPalette.lightBorder,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: Brightness.light,
+          primary: accent,
+          surface: AppPalette.lightCard,
+        ).copyWith(
+          surfaceContainerLowest: AppPalette.lightCard,
+          surfaceContainerLow: AppPalette.lightBackground,
+          surfaceContainer: AppPalette.lightElevated,
+          surfaceContainerHigh: AppPalette.lightElevated,
+          outlineVariant: AppPalette.lightBorder,
+        );
 
     return _buildTheme(
       brightness: Brightness.light,
@@ -34,18 +35,19 @@ abstract final class AppTheme {
   }
 
   static ThemeData dark(Color accent) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: Brightness.dark,
-      primary: accent,
-      surface: AppPalette.darkCard,
-    ).copyWith(
-      surfaceContainerLowest: AppPalette.darkBackground,
-      surfaceContainerLow: AppPalette.darkCard,
-      surfaceContainer: AppPalette.darkElevated,
-      surfaceContainerHigh: AppPalette.darkElevated,
-      outlineVariant: AppPalette.darkBorder,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: Brightness.dark,
+          primary: accent,
+          surface: AppPalette.darkCard,
+        ).copyWith(
+          surfaceContainerLowest: AppPalette.darkBackground,
+          surfaceContainerLow: AppPalette.darkCard,
+          surfaceContainer: AppPalette.darkElevated,
+          surfaceContainerHigh: AppPalette.darkElevated,
+          outlineVariant: AppPalette.darkBorder,
+        );
 
     return _buildTheme(
       brightness: Brightness.dark,
@@ -66,10 +68,12 @@ abstract final class AppTheme {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-      systemNavigationBarColor:
-          isDark ? AppPalette.darkBackground : AppPalette.lightBackground,
-      systemNavigationBarIconBrightness:
-          isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: isDark
+          ? AppPalette.darkBackground
+          : AppPalette.lightBackground,
+      systemNavigationBarIconBrightness: isDark
+          ? Brightness.light
+          : Brightness.dark,
     );
   }
 
@@ -174,9 +178,7 @@ abstract final class AppTheme {
         backgroundColor: elevated,
         selectedColor: colorScheme.primary.withValues(alpha: 0.16),
         side: BorderSide(color: border),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       extensions: <ThemeExtension<dynamic>>[tokens],
     );

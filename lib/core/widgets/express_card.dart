@@ -45,10 +45,7 @@ class ExpressCard extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           onLongPress: onLongPress,
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -64,10 +61,7 @@ class ExpressCard extends StatelessWidget {
         : cardContent;
 
     if (margin == EdgeInsets.zero) return wrapped;
-    return Padding(
-      padding: margin,
-      child: wrapped,
-    );
+    return Padding(padding: margin, child: wrapped);
   }
 }
 
@@ -173,17 +167,15 @@ class ExpressGroupTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     DefaultTextStyle.merge(
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
                       child: title,
                     ),
                     if (subtitle != null) ...<Widget>[
                       const SizedBox(height: 2),
                       DefaultTextStyle.merge(
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: context.tokens.muted,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: context.tokens.muted),
                         child: subtitle!,
                       ),
                     ],
@@ -242,11 +234,7 @@ class MiniStatTile extends StatelessWidget {
             Row(
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Icon(
-                    icon,
-                    size: 13,
-                    color: valueColor ?? tokens.muted,
-                  ),
+                  Icon(icon, size: 13, color: valueColor ?? tokens.muted),
                   const SizedBox(width: 4),
                 ],
                 Expanded(
@@ -270,9 +258,7 @@ class MiniStatTile extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: valueColor,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -284,11 +270,7 @@ class MiniStatTile extends StatelessWidget {
 
 /// Horizontal row of equal-width [MiniStatTile] widgets.
 class MiniStatRow extends StatelessWidget {
-  const MiniStatRow({
-    super.key,
-    required this.tiles,
-    this.spacing = 8,
-  });
+  const MiniStatRow({super.key, required this.tiles, this.spacing = 8});
 
   final List<MiniStatTile> tiles;
   final double spacing;
@@ -342,10 +324,7 @@ abstract final class AppToast {
               Expanded(
                 child: Text(
                   message,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: TextStyle(color: fg, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
