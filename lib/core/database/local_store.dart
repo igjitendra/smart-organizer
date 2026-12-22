@@ -53,18 +53,24 @@ abstract final class LocalStore {
   static Box<dynamic> get partyEntriesBox => _box(partyEntriesBoxName);
   static Box<dynamic> get reorderBox => _box(reorderBoxName);
 
-  /// Initializes Hive (using [testDir] in tests or `initFlutter` in production),
+  /// Initializes Hive (in-memory for widget tests when [memoryOnly] is true,
+  /// using [testDir] in IO unit tests, or `initFlutter` in production),
   /// opens all 11 boxes, and seeds built-in categories when empty.
-  static Future<void> init({String? testDir}) async {
-    if (testDir != null) {
-      Hive.init(testDir);
-    } else {
-      await Hive.initFlutter('smart_organizer');
+  static Future<void> init({String? testDir, bool memoryOnly = false}) async {
+    if (!memoryOnly) {
+      if (testDir != null) {
+        Hive.init(testDir);
+      } else {
+        await Hive.initFlutter('smart_organizer');
+      }
     }
 
     for (final boxName in allBoxNames) {
       if (!Hive.isBoxOpen(boxName)) {
-        await Hive.openBox<dynamic>(boxName);
+        await Hive.openBox<dynamic>(
+          boxName,
+          bytes: memoryOnly ? Uint8List(0) : null,
+        );
       }
     }
 

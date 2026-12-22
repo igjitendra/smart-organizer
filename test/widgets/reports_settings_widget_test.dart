@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -15,16 +13,12 @@ import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 
 void main() {
-  late Directory tempDir;
-
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('so_rep_ui_test_');
-    await LocalStore.init(testDir: tempDir.path);
+    await LocalStore.init(memoryOnly: true);
   });
 
   tearDown(() async {
     await Hive.close();
-    if (tempDir.existsSync()) await tempDir.delete(recursive: true);
   });
 
   testWidgets(

@@ -15,6 +15,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -41,7 +42,7 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run tests
-        run: flutter test --timeout 60s -r expanded
+        run: flutter test --concurrency=2 --timeout 60s -r expanded
 
       - name: Build release APK
         run: flutter build apk --release

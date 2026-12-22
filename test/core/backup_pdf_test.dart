@@ -44,7 +44,7 @@ void main() {
     final badZip = File('${tempDir.path}/bad_traversal.zip')
       ..writeAsBytesSync(ZipEncoder().encode(traversalArchive));
 
-    expect(
+    await expectLater(
       () => BackupService.restoreBackupZip(
         badZip,
         photosTargetDirPath: '${tempDir.path}/photos',
@@ -57,7 +57,7 @@ void main() {
       ..addFile(ArchiveFile.string('boxes.json', '{}'));
     final noManifestZip = File('${tempDir.path}/no_manifest.zip')
       ..writeAsBytesSync(ZipEncoder().encode(noManifestArchive));
-    expect(
+    await expectLater(
       () => BackupService.restoreBackupZip(
         noManifestZip,
         photosTargetDirPath: '${tempDir.path}/photos',
