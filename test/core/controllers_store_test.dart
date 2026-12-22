@@ -941,6 +941,9 @@ void main() {
       'replaced-cat',
     ]);
 
+    final archived = await store.createStore(name: 'Old Depot', code: 'OLD');
+    await store.setStoreArchived(archived.storeId, true);
+
     expect(store.activeStores.length, 2);
     expect(store.archivedStores.length, 1);
     expect(store.resolveActiveScopeId(s1.storeId), s1.storeId);

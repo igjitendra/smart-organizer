@@ -142,6 +142,8 @@ void main() {
       await tester.tap(find.text('OpenMove'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '10');
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 

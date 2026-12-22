@@ -146,6 +146,8 @@ void main() {
       await tester.tap(find.text('Record Return').first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '2');
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 

@@ -76,12 +76,16 @@ void main() {
       expect(find.text('Feature Modules (ON / OFF)'), findsOneWidget);
 
       // Toggle Rack & Bin Hierarchy OFF
+      await tester.ensureVisible(find.text('Rack & Shelf/Bin Hierarchy'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rack & Shelf/Bin Hierarchy'));
       await tester.pumpAndSettle();
       expect(settings.enableLocationsHierarchy, isFalse);
 
       // Scroll down to Language & Theme controls and switch to Hindi
       await tester.scrollUntilVisible(find.text('हिंदी'), 300);
+      await tester.ensureVisible(find.text('हिंदी'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('हिंदी'));
       await tester.pumpAndSettle();
       expect(settings.isHindi, isTrue);
