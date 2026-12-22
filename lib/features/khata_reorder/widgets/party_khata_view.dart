@@ -96,14 +96,14 @@ class _PartyKhataViewState extends State<PartyKhataView> {
                   icon: LucideIcons.arrowDownLeft,
                   value:
                       '${settings.currencySymbol}${AppFormatters.formatNumber(totalDue)}',
-                  label: 'Due',
+                  label: strings.dueLabel,
                   tint: tokens.inStock,
                 ),
                 MiniStatTile(
                   icon: LucideIcons.arrowUpRight,
                   value:
                       '${settings.currencySymbol}${AppFormatters.formatNumber(totalPayable)}',
-                  label: 'Payable',
+                  label: strings.payableLabel,
                   tint: tokens.lowStock,
                 ),
               ],
@@ -129,7 +129,8 @@ class _PartyKhataViewState extends State<PartyKhataView> {
                   final pendingItems = sum.unreturnedMaterials.length;
                   final subtitle = <String>[
                     strings.partyRoleLabel(p.role),
-                    if (pendingItems > 0) '$pendingItems pending items',
+                    if (pendingItems > 0)
+                      '$pendingItems ${strings.pendingItemsSuffix}',
                     if (p.siteOrDept.isNotEmpty) p.siteOrDept,
                   ].join(' · ');
 

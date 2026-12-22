@@ -1,3 +1,4 @@
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/map_read.dart';
 import 'stock_unit.dart';
 
@@ -54,6 +55,15 @@ class SizeVariant {
 
   /// Display label for the variant's quantity unit.
   String get unitDisplayLabel => unit.displayLabel(customUnitLabel);
+
+  /// Formatted physical dimensions string (empty if no positive dimensions are set).
+  String get formattedDimensions => AppFormatters.formatDimensions(
+    length: length,
+    width: width,
+    thickness: thickness,
+    diameter: diameter,
+    dimUnit: dimensionUnit.name,
+  );
 
   /// Normalized specification key used to match identical variants across bins/godowns.
   String get specSignature {

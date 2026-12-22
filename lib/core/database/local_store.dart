@@ -73,7 +73,7 @@ abstract final class LocalStore {
 
   static Future<void> _seedDefaultCategoriesIfEmpty() async {
     final box = categoriesBox;
-    if (box.isNotEmpty) return;
+    if (readCategories().isNotEmpty) return;
 
     final deletedSet = readDeletedCategoryIds().toSet();
     final presetsToInsert = <String, Map<String, dynamic>>{};

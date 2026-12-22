@@ -336,7 +336,7 @@ class BinDetailSheet extends StatelessWidget {
                                 variant: v,
                               ),
                               icon: Icon(
-                                LucideIcons.plusCircle,
+                                LucideIcons.circlePlus,
                                 size: 19,
                                 color: tokens.inStock,
                               ),

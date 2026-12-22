@@ -130,7 +130,7 @@ class _ToolsOrganizerPageState extends State<ToolsOrganizerPage> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Both modules are turned OFF in Settings.',
+                        strings.modulesTurnedOffMsg,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12.5, color: tokens.muted),
                       ),

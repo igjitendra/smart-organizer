@@ -37,6 +37,7 @@ class StoreQrScannerSheet extends StatefulWidget {
 
     final storeCtrl = context.read<StoreController>();
     final settings = context.read<SettingsController>();
+    final strings = settings.strings;
 
     void popIfSheet() {
       if (closeSheetOnMatch &&
@@ -50,7 +51,7 @@ class StoreQrScannerSheet extends StatefulWidget {
     final binRef = StorageBin.tryParseBinQr(clean);
     if (binRef != null) {
       final bin = storeCtrl.binById(binRef.binId);
-      if (bin == null) return 'Bin not found locally';
+      if (bin == null) return strings.binNotFoundLocal;
       if (context.mounted) {
         popIfSheet();
         await BinDetailSheet.show(context, binId: bin.binId);
@@ -61,12 +62,11 @@ class StoreQrScannerSheet extends StatefulWidget {
     // 2. Live LAN Sync QR (`so-sync://...`)
     final liveEndpoint = StoreSyncCodec.decodeLiveSyncQr(clean);
     if (liveEndpoint != null) {
-      if (!settings.enableLanSync) return 'LAN sync is disabled in Settings';
-      final targetStore = storeCtrl.storeById(liveEndpoint.storeId);
-      if (targetStore == null) {
-        return 'Create or select store "${liveEndpoint.storeName}" first';
-      }
-      final localBundle = storeCtrl.exportStoreBundle(targetStore.storeId);
+      if (!settings.enableLanSync) return strings.lanSyncDisabledMsg;
+      final localBundle = storeCtrl.exportOrBootstrapBundle(
+        liveEndpoint.storeId,
+        storeName: liveEndpoint.storeName,
+      );
       final peerMerged = await StoreLanSyncClient.syncWithEndpoint(
         endpoint: liveEndpoint,
         localBundle: localBundle,
@@ -131,7 +131,7 @@ class StoreQrScannerSheet extends StatefulWidget {
       return 'bin:${binByCode.binCode}';
     }
 
-    return 'Unrecognized code: $clean';
+    return '${strings.unrecognizedCodeMsg} $clean';
   }
 
   @override
@@ -175,7 +175,7 @@ class _StoreQrScannerSheetState extends State<StoreQrScannerSheet> {
         raw: raw,
         closeSheetOnMatch: true,
       );
-      if (mounted && outcome != null && !outcome.contains(':')) {
+      if (mounted && outcome != null && !_isMatchedOutcome(outcome)) {
         setState(() => _statusMsg = outcome);
       }
     } catch (e) {
@@ -198,39 +198,25 @@ class _StoreQrScannerSheetState extends State<StoreQrScannerSheet> {
         .map((b) => b.rawValue)
         .whereType<String>()
         .firstWhere((v) => v.trim().isNotEmpty, orElse: () => '');
-    if (code == null || code.isEmpty) {
+    if (code.isEmpty) {
       setState(() => _statusMsg = strings.galleryNoQrFound);
       return;
     }
     await _handlePayload(code);
   }
 
+  bool _isMatchedOutcome(String outcome) {
+    return outcome.startsWith('bin:') ||
+        outcome.startsWith('sync:') ||
+        outcome.startsWith('snap:') ||
+        outcome.startsWith('variant:') ||
+        outcome.startsWith('item:');
+  }
+
   Future<void> _pasteCodeDialog() async {
-    final strings = context.read<SettingsController>().strings;
-    final ctrl = TextEditingController();
     final raw = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(strings.pasteSyncCode),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 3,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'so://bin/... or barcode / SKU',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: Text(strings.applySyncCode),
-          ),
-        ],
-      ),
+      builder: (_) => const _PasteCodeDialog(),
     );
     if (raw != null && raw.isNotEmpty && mounted) {
       await _handlePayload(raw);
@@ -315,6 +301,49 @@ class _StoreQrScannerSheetState extends State<StoreQrScannerSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PasteCodeDialog extends StatefulWidget {
+  const _PasteCodeDialog();
+
+  @override
+  State<_PasteCodeDialog> createState() => _PasteCodeDialogState();
+}
+
+class _PasteCodeDialogState extends State<_PasteCodeDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.pasteSyncCode),
+      content: TextField(
+        controller: _ctrl,
+        maxLines: 3,
+        autofocus: true,
+        decoration: const InputDecoration(
+          hintText: 'so://bin/... or barcode / SKU',
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(strings.applySyncCode),
+        ),
+      ],
     );
   }
 }

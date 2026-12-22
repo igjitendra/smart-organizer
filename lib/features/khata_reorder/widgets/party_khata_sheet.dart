@@ -37,82 +37,23 @@ class PartyKhataSheet extends StatelessWidget {
     PartyProfile party,
     SettingsController settings,
   ) async {
-    final strings = settings.strings;
-    final amountCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    var entryType = PartyEntryType.cashReceived;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDialog) => AlertDialog(
-          title: Text(strings.cashEntryBtn),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SegmentedButton<PartyEntryType>(
-                showSelectedIcon: false,
-                segments: <ButtonSegment<PartyEntryType>>[
-                  ButtonSegment<PartyEntryType>(
-                    value: PartyEntryType.cashReceived,
-                    label: Text(
-                      strings.partyEntryTypeLabel(PartyEntryType.cashReceived),
-                    ),
-                  ),
-                  ButtonSegment<PartyEntryType>(
-                    value: PartyEntryType.cashPaid,
-                    label: Text(
-                      strings.partyEntryTypeLabel(PartyEntryType.cashPaid),
-                    ),
-                  ),
-                ],
-                selected: <PartyEntryType>{entryType},
-                onSelectionChanged: (s) =>
-                    setStateDialog(() => entryType = s.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Amount (${settings.currencySymbol})',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: noteCtrl,
-                decoration: InputDecoration(labelText: strings.noteLabel),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(strings.save),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (ok == true && context.mounted) {
-      final amount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
-      if (amount > 0) {
-        await context.read<KhataReorderController>().addCashEntry(
-          storeId: party.storeId,
-          partyId: party.partyId,
-          entryType: entryType,
-          amount: amount,
-          note: noteCtrl.text.trim(),
+    final result =
+        await showDialog<
+          ({PartyEntryType entryType, double amount, String note})
+        >(
+          context: context,
+          builder: (_) =>
+              _CashEntryDialog(currencySymbol: settings.currencySymbol),
         );
-      }
+
+    if (result != null && result.amount > 0 && context.mounted) {
+      await context.read<KhataReorderController>().addCashEntry(
+        storeId: party.storeId,
+        partyId: party.partyId,
+        entryType: result.entryType,
+        amount: result.amount,
+        note: result.note,
+      );
     }
   }
 
@@ -132,6 +73,7 @@ class PartyKhataSheet extends StatelessWidget {
       item: item,
       variant: variant,
       preselectedParty: party,
+      maxReturnHintQty: row?.pendingQty,
     );
   }
 
@@ -145,7 +87,7 @@ class PartyKhataSheet extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(strings.delete),
-        content: Text('Delete ${party.name} and their Khata entries?'),
+        content: Text(strings.deletePartyConfirm(party.name)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -184,10 +126,10 @@ class PartyKhataSheet extends StatelessWidget {
     final summary = khataCtrl.summaryForParty(party.partyId);
     final entries = khataCtrl.entriesForParty(party.partyId);
     final netLabel = summary.netRupees > 0.005
-        ? 'Due: ${settings.currencySymbol}${AppFormatters.formatNumber(summary.netRupees)}'
+        ? '${strings.dueLabel}: ${settings.currencySymbol}${AppFormatters.formatNumber(summary.netRupees)}'
         : (summary.netRupees < -0.005
-              ? 'Payable: ${settings.currencySymbol}${AppFormatters.formatNumber(summary.netRupees.abs())}'
-              : 'Settled');
+              ? '${strings.payableLabel}: ${settings.currencySymbol}${AppFormatters.formatNumber(summary.netRupees.abs())}'
+              : strings.settledLabel);
 
     return DraggableScrollableSheet(
       expand: false,
@@ -337,7 +279,7 @@ class PartyKhataSheet extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Pending: ${AppFormatters.formatQty(row.pendingQty, row.unit)}',
+                                '${strings.pendingLabel}: ${AppFormatters.formatQty(row.pendingQty, row.unit)}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -425,6 +367,91 @@ class PartyKhataSheet extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _CashEntryDialog extends StatefulWidget {
+  const _CashEntryDialog({required this.currencySymbol});
+
+  final String currencySymbol;
+
+  @override
+  State<_CashEntryDialog> createState() => _CashEntryDialogState();
+}
+
+class _CashEntryDialogState extends State<_CashEntryDialog> {
+  final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _noteCtrl = TextEditingController();
+  PartyEntryType _entryType = PartyEntryType.cashReceived;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.cashEntryBtn),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SegmentedButton<PartyEntryType>(
+            showSelectedIcon: false,
+            segments: <ButtonSegment<PartyEntryType>>[
+              ButtonSegment<PartyEntryType>(
+                value: PartyEntryType.cashReceived,
+                label: Text(
+                  strings.partyEntryTypeLabel(PartyEntryType.cashReceived),
+                ),
+              ),
+              ButtonSegment<PartyEntryType>(
+                value: PartyEntryType.cashPaid,
+                label: Text(
+                  strings.partyEntryTypeLabel(PartyEntryType.cashPaid),
+                ),
+              ),
+            ],
+            selected: <PartyEntryType>{_entryType},
+            onSelectionChanged: (s) => setState(() => _entryType = s.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amountCtrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: '${strings.amountLabel} (${widget.currencySymbol})',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _noteCtrl,
+            decoration: InputDecoration(labelText: strings.noteLabel),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
+            Navigator.of(context).pop((
+              entryType: _entryType,
+              amount: amount,
+              note: _noteCtrl.text.trim(),
+            ));
+          },
+          child: Text(strings.save),
+        ),
+      ],
     );
   }
 }

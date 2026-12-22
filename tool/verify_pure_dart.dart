@@ -323,6 +323,39 @@ Future<void> main() async {
     PartyRole.worker,
     'PartyProfile.role',
   );
+  const dimVariant = SizeVariant(
+    variantId: 'v1',
+    itemId: 'i1',
+    storeId: 'st-1',
+    binId: 'b-1',
+    label: '1/2"',
+    diameter: 0.5,
+    length: 20,
+    dimensionUnit: DimensionUnit.ft,
+    quantity: 5,
+    unit: StockUnit.pcs,
+    minStockAlert: 5,
+    unitRate: 320,
+  );
+  _expectEqual(
+    dimVariant.formattedDimensions,
+    'Dia 0.50 x 20 ft',
+    'SizeVariant.formattedDimensions',
+  );
+  _expectEqual(
+    const SizeVariant(
+      variantId: 'v-nodim',
+      itemId: 'i1',
+      storeId: 'st-1',
+      binId: '',
+      label: 'Std',
+      quantity: 1,
+      unit: StockUnit.pcs,
+    ).formattedDimensions,
+    '',
+    'SizeVariant.formattedDimensions.empty',
+  );
+
   _expectEqual(
     ReorderItem.fromMap(
       const ReorderItem(
@@ -2064,5 +2097,44 @@ Future<void> _verifyTask4Sync() async {
     }
   } finally {
     await server.stop();
+  }
+
+  // 5c. Bounded gzip guards reject oversized snapshot QRs and LAN request bodies
+  final oversizedSnapBytes = gzip.encode(utf8.encode(' ' * (300 * 1024)));
+  final oversizedSnapQr =
+      'so-snap://${base64Url.encode(oversizedSnapBytes).replaceAll('=', '')}';
+  _expectEqual(
+    StoreSyncCodec.decodeSnapshotQr(oversizedSnapQr),
+    null,
+    'snapshotQr.rejectsOversizedGzip',
+  );
+
+  final guardServer = await StoreLanSyncServer.start(
+    storeId: 's1',
+    storeName: 'Main',
+    onExchange: (_) async => hostBundle,
+  );
+  final client = HttpClient();
+  try {
+    final oversizedLanBody = gzip.encode(utf8.encode(' ' * (33 * 1024 * 1024)));
+    final req = await client.post('127.0.0.1', guardServer.port, '/sync');
+    req.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+    req.headers.contentType = ContentType.json;
+    req.headers.set(
+      HttpHeaders.authorizationHeader,
+      'Bearer ${guardServer.token}',
+    );
+    req.headers.set('x-sync-token', guardServer.token);
+    req.add(oversizedLanBody);
+    final resp = await req.close();
+    await resp.drain<void>();
+    _expectEqual(
+      resp.statusCode,
+      HttpStatus.badRequest,
+      'lanSync.rejectsOversizedGzip',
+    );
+  } finally {
+    client.close(force: true);
+    await guardServer.stop();
   }
 }

@@ -139,8 +139,8 @@ class _ManageRackSheetState extends State<ManageRackSheet> {
                 Expanded(
                   child: TextField(
                     controller: _zoneCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Zone / Floor',
+                    decoration: InputDecoration(
+                      labelText: strings.zoneFloorLabel,
                     ),
                   ),
                 ),
@@ -322,16 +322,14 @@ class _ManageBinSheetState extends State<ManageBinSheet> {
             TextField(
               controller: _codeCtrl,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Bin Code (e.g. RA-S2-B4)',
+              decoration: InputDecoration(
+                labelText: strings.binCodeExampleLabel,
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _capCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Capacity / Weight Note (optional)',
-              ),
+              decoration: InputDecoration(labelText: strings.capacityNoteLabel),
             ),
             if (settings.enablePhotoProofs) ...<Widget>[
               const SizedBox(height: 10),

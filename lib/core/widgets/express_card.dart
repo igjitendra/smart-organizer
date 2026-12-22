@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
 
-/// Rounded Lebar-style surface card with optional squish tap feedback.
+/// Rounded Lebar-style surface card with optional squish tap & haptic feedback.
 class ExpressCard extends StatelessWidget {
   const ExpressCard({
     super.key,
@@ -14,6 +15,7 @@ class ExpressCard extends StatelessWidget {
     this.borderRadius,
     this.onTap,
     this.onLongPress,
+    this.haptic = false,
   });
 
   final Widget child;
@@ -24,30 +26,24 @@ class ExpressCard extends StatelessWidget {
   final BorderRadius? borderRadius;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final bool haptic;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = context.colors;
     final tokens = context.tokens;
     final radius = borderRadius ?? BorderRadius.circular(Express.cardRadius);
-    final surfaceColor = color ?? theme.colorScheme.surface;
+    final surfaceColor = color ?? scheme.surfaceContainer;
     final outlineColor = borderColor ?? tokens.cardBorder;
 
-    final cardContent = Container(
-      decoration: BoxDecoration(
-        color: surfaceColor,
+    final box = Material(
+      color: surfaceColor,
+      shape: RoundedRectangleBorder(
         borderRadius: radius,
-        border: Border.all(color: outlineColor),
+        side: BorderSide(color: outlineColor),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
     );
 
     final isInteractive = onTap != null || onLongPress != null;
@@ -55,10 +51,10 @@ class ExpressCard extends StatelessWidget {
         ? ExpressSquish(
             onTap: onTap,
             onLongPress: onLongPress,
-            borderRadius: radius,
-            child: cardContent,
+            haptic: haptic,
+            child: box,
           )
-        : cardContent;
+        : box;
 
     if (margin == EdgeInsets.zero) return wrapped;
     return Padding(padding: margin, child: wrapped);
@@ -81,9 +77,9 @@ class ExpressGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
+    final scheme = context.colors;
     final tokens = context.tokens;
-    final surfaceColor = color ?? theme.colorScheme.surface;
+    final surfaceColor = color ?? scheme.surfaceContainer;
     final outlineColor = borderColor ?? tokens.cardBorder;
 
     return Column(
@@ -125,164 +121,183 @@ class ExpressGroup extends StatelessWidget {
   }
 }
 
-/// Standard row tile used inside [ExpressGroup] or standalone cards.
+/// Lebar-matched row tile used inside [ExpressGroup] or standalone lists.
 class ExpressGroupTile extends StatelessWidget {
   const ExpressGroupTile({
     super.key,
+    required this.icon,
     required this.title,
     this.subtitle,
-    this.leading,
+    this.tint,
     this.trailing,
+    this.busy = false,
     this.onTap,
     this.onLongPress,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   });
 
-  final Widget title;
-  final Widget? subtitle;
-  final Widget? leading;
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color? tint;
   final Widget? trailing;
+  final bool busy;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
-  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: padding,
-          child: Row(
-            children: <Widget>[
-              if (leading != null) ...<Widget>[
-                leading!,
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    DefaultTextStyle.merge(
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                      child: title,
-                    ),
-                    if (subtitle != null) ...<Widget>[
-                      const SizedBox(height: 2),
-                      DefaultTextStyle.merge(
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: context.tokens.muted),
-                        child: subtitle!,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (trailing != null) ...<Widget>[
-                const SizedBox(width: 10),
-                trailing!,
-              ],
-            ],
+    final accent = tint ?? context.colors.primary;
+    final tokens = context.tokens;
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, size: 21, color: accent),
           ),
-        ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12.5, color: tokens.muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (busy)
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          else
+            trailing ??
+                Icon(LucideIcons.chevronRight, size: 20, color: tokens.muted),
+        ],
       ),
+    );
+
+    if (busy || (onTap == null && onLongPress == null)) {
+      return content;
+    }
+    return ExpressSquish(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      haptic: onTap != null,
+      child: content,
     );
   }
 }
 
-/// Compact KPI tile with tabular figures.
+/// Compact KPI tile with tabular figures matching Lebar's `MiniStatTile`.
 class MiniStatTile extends StatelessWidget {
   const MiniStatTile({
     super.key,
-    required this.label,
+    required this.icon,
     required this.value,
-    this.valueColor,
-    this.icon,
+    required this.label,
+    required this.tint,
     this.onTap,
   });
 
-  final String label;
+  final IconData icon;
   final String value;
-  final Color? valueColor;
-  final IconData? icon;
+  final String label;
+  final Color tint;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = context.tokens;
-    final radius = BorderRadius.circular(18);
-
-    return ExpressSquish(
-      onTap: onTap,
-      borderRadius: radius,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: radius,
-          border: Border.all(color: tokens.cardBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+    final col = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                if (icon != null) ...<Widget>[
-                  Icon(icon, size: 13, color: valueColor ?? tokens.muted),
-                  const SizedBox(width: 4),
-                ],
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: tokens.muted,
-                      fontWeight: FontWeight.w500,
-                    ),
+            Icon(icon, size: 16, color: tint),
+            const SizedBox(width: 5),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w800,
+                    color: context.colors.onSurface,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: valueColor,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: context.tokens.muted,
+          ),
+        ),
+      ],
     );
+
+    if (onTap == null) return col;
+    return ExpressSquish(onTap: onTap, haptic: true, child: col);
   }
 }
 
-/// Horizontal row of equal-width [MiniStatTile] widgets.
+/// Horizontal row of equal-width KPI widgets separated by subtle hairline dividers.
 class MiniStatRow extends StatelessWidget {
-  const MiniStatRow({super.key, required this.tiles, this.spacing = 8});
+  const MiniStatRow({super.key, required this.children});
 
-  final List<MiniStatTile> tiles;
-  final double spacing;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    if (tiles.isEmpty) return const SizedBox.shrink();
+    if (children.isEmpty) return const SizedBox.shrink();
+    final dividerColor = context.tokens.cardBorder;
     return Row(
       children: <Widget>[
-        for (var i = 0; i < tiles.length; i++) ...<Widget>[
-          if (i > 0) SizedBox(width: spacing),
-          Expanded(child: tiles[i]),
+        for (var i = 0; i < children.length; i++) ...<Widget>[
+          if (i > 0)
+            Container(
+              width: 1,
+              height: 28,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              color: dividerColor,
+            ),
+          Expanded(child: children[i]),
         ],
       ],
     );
@@ -295,40 +310,23 @@ abstract final class AppToast {
     BuildContext context,
     String message, {
     bool isError = false,
-    IconData? icon,
-    Duration duration = const Duration(seconds: 3),
+    Duration duration = const Duration(seconds: 2),
   }) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
-    final theme = Theme.of(context);
-    final tokens = context.tokens;
-    final bg = isError ? tokens.outOfStock : theme.colorScheme.inverseSurface;
-    final fg = isError ? Colors.white : theme.colorScheme.onInverseSurface;
-
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          content: Text(
+            message,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(16, 0, 16, keyboardOpen ? 16 : 84),
+          backgroundColor: isError ? context.tokens.outOfStock : null,
           duration: duration,
-          backgroundColor: bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          content: Row(
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                Icon(icon, color: fg, size: 18),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: Text(
-                  message,
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
         ),
       );
   }

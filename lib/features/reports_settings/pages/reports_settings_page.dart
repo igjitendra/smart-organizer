@@ -31,13 +31,14 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
 
   Future<void> _exportStockPdf() async {
     if (_busyPdf) return;
+    final strings = context.read<SettingsController>().strings;
     setState(() => _busyPdf = true);
     try {
       final settings = context.read<SettingsController>();
       final storeCtrl = context.read<StoreController>();
       final tmp = await getTemporaryDirectory();
-      final scopeId = settings.activeStoreId;
-      final store = settings.isAllLocationsSelected
+      final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+      final store = scopeId == StoreController.allLocationsId
           ? null
           : storeCtrl.storeById(scopeId);
       final racks = storeCtrl.racksForScope(scopeId);
@@ -60,7 +61,8 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - Stock Report',
       );
     } catch (_) {
-      if (mounted) AppToast.show(context, 'PDF export failed', isError: true);
+      if (mounted)
+        AppToast.show(context, strings.pdfExportFailed, isError: true);
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }
@@ -68,13 +70,14 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
 
   Future<void> _exportChallanPdf() async {
     if (_busyPdf) return;
+    final strings = context.read<SettingsController>().strings;
     setState(() => _busyPdf = true);
     try {
       final settings = context.read<SettingsController>();
       final storeCtrl = context.read<StoreController>();
       final tmp = await getTemporaryDirectory();
-      final scopeId = settings.activeStoreId;
-      final store = settings.isAllLocationsSelected
+      final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+      final store = scopeId == StoreController.allLocationsId
           ? null
           : storeCtrl.storeById(scopeId);
       final items = storeCtrl.itemsForScope(scopeId);
@@ -95,7 +98,8 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - Movement Challan',
       );
     } catch (_) {
-      if (mounted) AppToast.show(context, 'PDF export failed', isError: true);
+      if (mounted)
+        AppToast.show(context, strings.pdfExportFailed, isError: true);
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }
@@ -103,13 +107,14 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
 
   Future<void> _exportQrStickersPdf() async {
     if (_busyPdf) return;
+    final strings = context.read<SettingsController>().strings;
     setState(() => _busyPdf = true);
     try {
       final settings = context.read<SettingsController>();
       final storeCtrl = context.read<StoreController>();
       final tmp = await getTemporaryDirectory();
-      final scopeId = settings.activeStoreId;
-      final store = settings.isAllLocationsSelected
+      final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+      final store = scopeId == StoreController.allLocationsId
           ? null
           : storeCtrl.storeById(scopeId);
       final racks = storeCtrl.racksForScope(scopeId);
@@ -125,7 +130,8 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
         title: 'Smart Organizer - QR Bin Stickers',
       );
     } catch (_) {
-      if (mounted) AppToast.show(context, 'PDF export failed', isError: true);
+      if (mounted)
+        AppToast.show(context, strings.pdfExportFailed, isError: true);
     } finally {
       if (mounted) setState(() => _busyPdf = false);
     }
@@ -173,7 +179,7 @@ class _ReportsSettingsPageState extends State<ReportsSettingsPage> {
     final tokens = context.tokens;
     final scheme = context.colors;
 
-    final scopeId = settings.activeStoreId;
+    final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
     final items = storeCtrl.itemsForScope(scopeId);
     final variants = storeCtrl.variantsForScope(scopeId);
     final movements = storeCtrl.movementsForScope(scopeId);

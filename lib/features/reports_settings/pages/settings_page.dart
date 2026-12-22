@@ -65,358 +65,70 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _busyBackup = false;
 
   Future<void> _editBusinessProfile(SettingsController settings) async {
-    final strings = settings.strings;
-    final nameCtrl = TextEditingController(text: settings.companyName);
-    final ownerCtrl = TextEditingController(text: settings.userName);
-    var type = settings.businessType;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDialog) => AlertDialog(
-          title: Text(strings.settingsBusinessSection),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SegmentedButton<BusinessType>(
-                showSelectedIcon: false,
-                segments: <ButtonSegment<BusinessType>>[
-                  ButtonSegment<BusinessType>(
-                    value: BusinessType.company,
-                    label: Text(strings.createCompanyLabel),
-                  ),
-                  ButtonSegment<BusinessType>(
-                    value: BusinessType.shop,
-                    label: Text(strings.createShopLabel),
-                  ),
-                ],
-                selected: <BusinessType>{type},
-                onSelectionChanged: (v) => setStateDialog(() => type = v.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                  labelText: strings.businessNameLabel,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: ownerCtrl,
-                decoration: InputDecoration(
-                  labelText: strings.ownerManagerLabel,
-                ),
-              ),
-            ],
+    final res =
+        await showDialog<({BusinessType type, String name, String owner})>(
+          context: context,
+          builder: (_) => _BusinessProfileDialog(
+            initialType: settings.businessType,
+            initialName: settings.companyName,
+            initialOwner: settings.userName,
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(strings.save),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true && mounted) {
+        );
+    if (res != null && mounted) {
       await settings.setBusinessProfile(
-        businessType: type,
-        businessName: nameCtrl.text,
-        userName: ownerCtrl.text,
+        businessType: res.type,
+        businessName: res.name,
+        userName: res.owner,
       );
     }
   }
 
   Future<void> _editCurrency(SettingsController settings) async {
-    final strings = settings.strings;
-    final ctrl = TextEditingController(text: settings.currencySymbol);
-    final ok = await showDialog<bool>(
+    final res = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(strings.currencyLabel),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Wrap(
-              spacing: 8,
-              children: <Widget>[
-                for (final sym in const <String>[
-                  '\u20B9',
-                  'Rs.',
-                  r'$',
-                  '€',
-                  '£',
-                ])
-                  ActionChip(
-                    label: Text(sym),
-                    onPressed: () => ctrl.text = sym,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ctrl,
-              decoration: InputDecoration(labelText: strings.currencyLabel),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(strings.save),
-          ),
-        ],
-      ),
+      builder: (_) => _CurrencyDialog(initialSymbol: settings.currencySymbol),
     );
-    if (ok == true && mounted) {
-      await settings.setCurrencySymbol(ctrl.text);
+    if (res != null && mounted) {
+      await settings.setCurrencySymbol(res);
     }
   }
 
   Future<void> _editDefaultsDialog(SettingsController settings) async {
-    final strings = settings.strings;
-    var unit = settings.defaultUnit;
-    var dimUnit = settings.defaultDimensionUnit;
-    final customCtrl = TextEditingController(
-      text: settings.defaultCustomUnitLabel,
-    );
-    final minCtrl = TextEditingController(
-      text: settings.defaultMinStockAlert > 0
-          ? settings.defaultMinStockAlert.toString()
-          : '0',
-    );
-    final presetsCtrl = TextEditingController(
-      text: settings.quickQtyPresets
-          .map((p) => AppFormatters.formatNumber(p))
-          .join(', '),
-    );
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDialog) => AlertDialog(
-          title: Text(strings.settingsCategoriesSection),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                DropdownButtonFormField<StockUnit>(
-                  initialValue: unit,
-                  decoration: InputDecoration(
-                    labelText: strings.defaultUnitLabel,
-                  ),
-                  items: <DropdownMenuItem<StockUnit>>[
-                    for (final u in StockUnit.values)
-                      DropdownMenuItem<StockUnit>(
-                        value: u,
-                        child: Text(strings.unitLabel(u)),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setStateDialog(() => unit = v);
-                  },
-                ),
-                if (unit == StockUnit.custom) ...<Widget>[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: customCtrl,
-                    decoration: InputDecoration(
-                      labelText: strings.customUnitField,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                DropdownButtonFormField<DimensionUnit>(
-                  initialValue: dimUnit,
-                  decoration: const InputDecoration(
-                    labelText: 'Default Dimension Unit',
-                  ),
-                  items: <DropdownMenuItem<DimensionUnit>>[
-                    for (final d in DimensionUnit.values)
-                      DropdownMenuItem<DimensionUnit>(
-                        value: d,
-                        child: Text(d.name),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setStateDialog(() => dimUnit = v);
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: minCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(labelText: strings.minAlertLabel),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: presetsCtrl,
-                  decoration: InputDecoration(
-                    labelText: strings.quickPresetsLabel,
-                  ),
-                ),
-              ],
-            ),
+    final res =
+        await showDialog<
+          ({
+            StockUnit unit,
+            DimensionUnit dimUnit,
+            String customLabel,
+            double minAlert,
+            List<double> presets,
+          })
+        >(
+          context: context,
+          builder: (_) => _DefaultsDialog(
+            initialUnit: settings.defaultUnit,
+            initialDimUnit: settings.defaultDimensionUnit,
+            initialCustomLabel: settings.defaultCustomUnitLabel,
+            initialMinAlert: settings.defaultMinStockAlert,
+            initialPresets: settings.quickQtyPresets,
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(strings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(strings.save),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true && mounted) {
-      await settings.setDefaultUnit(unit, customLabel: customCtrl.text);
-      await settings.setDefaultDimensionUnit(dimUnit);
-      final minVal = double.tryParse(minCtrl.text.trim()) ?? 0.0;
-      await settings.setDefaultMinStockAlert(minVal);
-      final parsedPresets = presetsCtrl.text
-          .split(',')
-          .map((s) => double.tryParse(s.trim()))
-          .whereType<double>()
-          .toList();
-      if (parsedPresets.isNotEmpty) {
-        await settings.setQuickQtyPresets(parsedPresets);
+        );
+    if (res != null && mounted) {
+      await settings.setDefaultUnit(res.unit, customLabel: res.customLabel);
+      await settings.setDefaultDimensionUnit(res.dimUnit);
+      await settings.setDefaultMinStockAlert(res.minAlert);
+      if (res.presets.isNotEmpty) {
+        await settings.setQuickQtyPresets(res.presets);
       }
     }
   }
 
-  Future<void> _manageCategoriesSheet(
-    BuildContext context,
-    StoreController storeCtrl,
-    SettingsController settings,
-  ) async {
-    final strings = settings.strings;
-    final enCtrl = TextEditingController();
-    final hiCtrl = TextEditingController();
-
+  Future<void> _manageCategoriesSheet(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
-        ),
-        child: Consumer<StoreController>(
-          builder: (ctx, sc, _) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  strings.manageCategoriesTitle,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        controller: enCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Name (English)',
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: hiCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'नाम (Hindi)',
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () async {
-                          final en = enCtrl.text.trim();
-                          if (en.isEmpty) return;
-                          await sc.saveCategory(
-                            nameEn: en,
-                            nameHi: hiCtrl.text.trim(),
-                            sortOrder: sc.categories.length + 1,
-                          );
-                          enCtrl.clear();
-                          hiCtrl.clear();
-                        },
-                        icon: const Icon(LucideIcons.plus, size: 16),
-                        label: Text(strings.add),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () async {
-                        for (final preset
-                            in MaterialCategory.builtInPresets()) {
-                          if (sc.categoryById(preset.categoryId) == null) {
-                            await sc.saveCategory(
-                              categoryId: preset.categoryId,
-                              nameEn: preset.nameEn,
-                              nameHi: preset.nameHi,
-                              iconKey: preset.iconKey,
-                              colorHex: preset.colorHex,
-                              isBuiltIn: true,
-                              sortOrder: preset.sortOrder,
-                            );
-                          }
-                        }
-                      },
-                      child: Text(strings.restoreDefaultCats),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ExpressGroup(
-                  children: <Widget>[
-                    for (final cat in sc.categories)
-                      ExpressGroupTile(
-                        icon: LucideIcons.tag,
-                        title: strings.categoryName(cat),
-                        subtitle: cat.nameEn,
-                        trailing: IconButton(
-                          onPressed: sc.categories.length <= 1
-                              ? null
-                              : () => sc.deleteCategory(cat.categoryId),
-                          icon: const Icon(LucideIcons.trash2, size: 17),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => const _ManageCategoriesSheet(),
     );
   }
 
@@ -653,16 +365,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   tint: tokens.proof,
                   title: strings.settingsCategoriesSection,
                   subtitle:
-                      '${strings.unitLabel(settings.defaultUnit, settings.defaultCustomUnitLabel)} • ${settings.defaultDimensionUnit.name} • Presets: ${settings.quickQtyPresets.map((p) => AppFormatters.formatNumber(p)).join(', ')}',
+                      '${strings.unitLabel(settings.defaultUnit, settings.defaultCustomUnitLabel)} • ${settings.defaultDimensionUnit.name} • ${settings.quickQtyPresets.map((p) => AppFormatters.formatNumber(p)).join(', ')}',
                   onTap: () => _editDefaultsDialog(settings),
                 ),
                 ExpressGroupTile(
                   icon: LucideIcons.tags,
                   tint: tokens.inStock,
                   title: strings.manageCategoriesTitle,
-                  subtitle: '${storeCtrl.categories.length} active categories',
-                  onTap: () =>
-                      _manageCategoriesSheet(context, storeCtrl, settings),
+                  subtitle:
+                      '${storeCtrl.categories.length} ${strings.activeCategoriesSuffix}',
+                  onTap: () => _manageCategoriesSheet(context),
                 ),
                 ExpressGroupTile(
                   icon: LucideIcons.rotateCcw,
@@ -893,6 +605,420 @@ class _FeatureToggleTile extends StatelessWidget {
               ),
         value: value,
         onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+class _BusinessProfileDialog extends StatefulWidget {
+  const _BusinessProfileDialog({
+    required this.initialType,
+    required this.initialName,
+    required this.initialOwner,
+  });
+
+  final BusinessType initialType;
+  final String initialName;
+  final String initialOwner;
+
+  @override
+  State<_BusinessProfileDialog> createState() => _BusinessProfileDialogState();
+}
+
+class _BusinessProfileDialogState extends State<_BusinessProfileDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _ownerCtrl;
+  late BusinessType _type;
+
+  @override
+  void initState() {
+    super.initState();
+    _type = widget.initialType;
+    _nameCtrl = TextEditingController(text: widget.initialName);
+    _ownerCtrl = TextEditingController(text: widget.initialOwner);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _ownerCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.settingsBusinessSection),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SegmentedButton<BusinessType>(
+            showSelectedIcon: false,
+            segments: <ButtonSegment<BusinessType>>[
+              ButtonSegment<BusinessType>(
+                value: BusinessType.company,
+                label: Text(strings.createCompanyLabel),
+              ),
+              ButtonSegment<BusinessType>(
+                value: BusinessType.shop,
+                label: Text(strings.createShopLabel),
+              ),
+            ],
+            selected: <BusinessType>{_type},
+            onSelectionChanged: (v) => setState(() => _type = v.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nameCtrl,
+            decoration: InputDecoration(labelText: strings.businessNameLabel),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _ownerCtrl,
+            decoration: InputDecoration(labelText: strings.ownerManagerLabel),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context)
+              .pop((type: _type, name: _nameCtrl.text, owner: _ownerCtrl.text)),
+          child: Text(strings.save),
+        ),
+      ],
+    );
+  }
+}
+
+class _CurrencyDialog extends StatefulWidget {
+  const _CurrencyDialog({required this.initialSymbol});
+
+  final String initialSymbol;
+
+  @override
+  State<_CurrencyDialog> createState() => _CurrencyDialogState();
+}
+
+class _CurrencyDialogState extends State<_CurrencyDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialSymbol);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.currencyLabel),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              for (final sym in const <String>['\u20B9', 'Rs.', r'$', '€', '£'])
+                ActionChip(label: Text(sym), onPressed: () => _ctrl.text = sym),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _ctrl,
+            decoration: InputDecoration(labelText: strings.currencyLabel),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text),
+          child: Text(strings.save),
+        ),
+      ],
+    );
+  }
+}
+
+class _DefaultsDialog extends StatefulWidget {
+  const _DefaultsDialog({
+    required this.initialUnit,
+    required this.initialDimUnit,
+    required this.initialCustomLabel,
+    required this.initialMinAlert,
+    required this.initialPresets,
+  });
+
+  final StockUnit initialUnit;
+  final DimensionUnit initialDimUnit;
+  final String initialCustomLabel;
+  final double initialMinAlert;
+  final List<double> initialPresets;
+
+  @override
+  State<_DefaultsDialog> createState() => _DefaultsDialogState();
+}
+
+class _DefaultsDialogState extends State<_DefaultsDialog> {
+  late StockUnit _unit;
+  late DimensionUnit _dimUnit;
+  late final TextEditingController _customCtrl;
+  late final TextEditingController _minCtrl;
+  late final TextEditingController _presetsCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _unit = widget.initialUnit;
+    _dimUnit = widget.initialDimUnit;
+    _customCtrl = TextEditingController(text: widget.initialCustomLabel);
+    _minCtrl = TextEditingController(
+      text: widget.initialMinAlert > 0
+          ? widget.initialMinAlert.toString()
+          : '0',
+    );
+    _presetsCtrl = TextEditingController(
+      text: widget.initialPresets
+          .map((p) => AppFormatters.formatNumber(p))
+          .join(', '),
+    );
+  }
+
+  @override
+  void dispose() {
+    _customCtrl.dispose();
+    _minCtrl.dispose();
+    _presetsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.settingsCategoriesSection),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            DropdownButtonFormField<StockUnit>(
+              initialValue: _unit,
+              decoration: InputDecoration(labelText: strings.defaultUnitLabel),
+              items: <DropdownMenuItem<StockUnit>>[
+                for (final u in StockUnit.values)
+                  DropdownMenuItem<StockUnit>(
+                    value: u,
+                    child: Text(strings.unitLabel(u)),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _unit = v);
+              },
+            ),
+            if (_unit == StockUnit.custom) ...<Widget>[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _customCtrl,
+                decoration: InputDecoration(labelText: strings.customUnitField),
+              ),
+            ],
+            const SizedBox(height: 8),
+            DropdownButtonFormField<DimensionUnit>(
+              initialValue: _dimUnit,
+              decoration: InputDecoration(
+                labelText: strings.defaultDimUnitLabel,
+              ),
+              items: <DropdownMenuItem<DimensionUnit>>[
+                for (final d in DimensionUnit.values)
+                  DropdownMenuItem<DimensionUnit>(
+                    value: d,
+                    child: Text(d.name),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _dimUnit = v);
+              },
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _minCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(labelText: strings.minAlertLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _presetsCtrl,
+              decoration: InputDecoration(labelText: strings.quickPresetsLabel),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            final minVal = double.tryParse(_minCtrl.text.trim()) ?? 0.0;
+            final presets = _presetsCtrl.text
+                .split(',')
+                .map((s) => double.tryParse(s.trim()))
+                .whereType<double>()
+                .toList();
+            Navigator.of(context).pop((
+              unit: _unit,
+              dimUnit: _dimUnit,
+              customLabel: _customCtrl.text,
+              minAlert: minVal,
+              presets: presets,
+            ));
+          },
+          child: Text(strings.save),
+        ),
+      ],
+    );
+  }
+}
+
+class _ManageCategoriesSheet extends StatefulWidget {
+  const _ManageCategoriesSheet();
+
+  @override
+  State<_ManageCategoriesSheet> createState() => _ManageCategoriesSheetState();
+}
+
+class _ManageCategoriesSheetState extends State<_ManageCategoriesSheet> {
+  final TextEditingController _enCtrl = TextEditingController();
+  final TextEditingController _hiCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _enCtrl.dispose();
+    _hiCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<SettingsController>().strings;
+    final sc = context.watch<StoreController>();
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              strings.manageCategoriesTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _enCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Name (English)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _hiCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'नाम (Hindi)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      final en = _enCtrl.text.trim();
+                      if (en.isEmpty) return;
+                      await sc.saveCategory(
+                        nameEn: en,
+                        nameHi: _hiCtrl.text.trim(),
+                        sortOrder: sc.categories.length + 1,
+                      );
+                      _enCtrl.clear();
+                      _hiCtrl.clear();
+                    },
+                    icon: const Icon(LucideIcons.plus, size: 16),
+                    label: Text(strings.add),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    for (final preset in MaterialCategory.builtInPresets()) {
+                      if (sc.categoryById(preset.categoryId) == null) {
+                        await sc.saveCategory(
+                          categoryId: preset.categoryId,
+                          nameEn: preset.nameEn,
+                          nameHi: preset.nameHi,
+                          iconKey: preset.iconKey,
+                          colorHex: preset.colorHex,
+                          isBuiltIn: true,
+                          sortOrder: preset.sortOrder,
+                        );
+                      }
+                    }
+                  },
+                  child: Text(strings.restoreDefaultCats),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ExpressGroup(
+              children: <Widget>[
+                for (final cat in sc.categories)
+                  ExpressGroupTile(
+                    icon: LucideIcons.tag,
+                    title: strings.categoryName(cat),
+                    subtitle: cat.nameEn,
+                    trailing: IconButton(
+                      onPressed: sc.categories.length <= 1
+                          ? null
+                          : () => sc.deleteCategory(cat.categoryId),
+                      icon: const Icon(LucideIcons.trash2, size: 17),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

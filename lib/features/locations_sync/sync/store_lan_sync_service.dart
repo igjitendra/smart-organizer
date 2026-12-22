@@ -44,6 +44,7 @@ class StoreLanSyncLogEntry {
 /// Local HTTP server enabling peer-to-peer Wi-Fi/Hotspot sync for a single store.
 class StoreLanSyncServer {
   static const int _maxPayloadBytes = 16 * 1024 * 1024;
+  static const int _maxDecompressedBytes = 32 * 1024 * 1024;
   static const int _maxHistory = 100;
 
   final HttpServer _server;
@@ -332,10 +333,11 @@ class StoreLanSyncServer {
     try {
       final rawBytes = builder.takeBytes();
       final encoding = request.headers.value(HttpHeaders.contentEncodingHeader);
-      final List<int> bytes =
+      final List<int>? bytes =
           (encoding != null && encoding.toLowerCase().contains('gzip'))
-          ? gzip.decode(rawBytes)
+          ? _decodeGzipBounded(rawBytes)
           : rawBytes;
+      if (bytes == null) return null;
       final decoded = jsonDecode(utf8.decode(bytes));
       if (decoded is! Map) return null;
       if (decoded['store'] is! Map) return null;
@@ -345,6 +347,23 @@ class StoreLanSyncServer {
     } catch (_) {
       return null;
     }
+  }
+
+  static List<int>? _decodeGzipBounded(List<int> compressed) {
+    final out = BytesBuilder(copy: false);
+    var exceeded = false;
+    final sink = ByteConversionSink.withCallback((List<int> chunk) {
+      if (out.length + chunk.length > _maxDecompressedBytes) {
+        exceeded = true;
+        return;
+      }
+      out.add(chunk);
+    });
+    final decoderSink = gzip.decoder.startChunkedConversion(sink);
+    decoderSink.add(compressed);
+    decoderSink.close();
+    if (exceeded) return null;
+    return out.takeBytes();
   }
 
   bool _isAuthorized(HttpHeaders headers) {

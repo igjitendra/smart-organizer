@@ -117,8 +117,8 @@ class _StockHomePageState extends State<StockHomePage> {
     final tokens = context.tokens;
     final scheme = context.colors;
 
-    final scopeId = settings.activeStoreId;
-    final activeStore = settings.isAllLocationsSelected
+    final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+    final activeStore = scopeId == StoreController.allLocationsId
         ? null
         : storeCtrl.storeById(scopeId);
     final locationChipLabel = activeStore != null
@@ -601,7 +601,7 @@ class _MaterialItemCard extends StatelessWidget {
                             variant: variants.first,
                           ),
                           icon: Icon(
-                            LucideIcons.plusCircle,
+                            LucideIcons.circlePlus,
                             size: 19,
                             color: tokens.inStock,
                           ),
@@ -616,7 +616,7 @@ class _MaterialItemCard extends StatelessWidget {
                             variant: variants.first,
                           ),
                           icon: Icon(
-                            LucideIcons.minusCircle,
+                            LucideIcons.circleMinus,
                             size: 19,
                             color: tokens.lowStock,
                           ),

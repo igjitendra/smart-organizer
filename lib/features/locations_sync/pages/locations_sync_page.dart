@@ -42,9 +42,10 @@ class LocationsSyncPage extends StatelessWidget {
     final scheme = context.colors;
 
     final activeStores = storeCtrl.activeStores;
-    final selectedStore = settings.isAllLocationsSelected
+    final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+    final selectedStore = scopeId == StoreController.allLocationsId
         ? null
-        : storeCtrl.storeById(settings.activeStoreId);
+        : storeCtrl.storeById(scopeId);
     final displayStores = selectedStore != null
         ? <GodownStore>[selectedStore]
         : activeStores;
@@ -261,7 +262,7 @@ class _StoreHierarchySection extends StatelessWidget {
           const SizedBox(height: 8),
           if (racks.isEmpty)
             Text(
-              'No racks yet — tap "+ Add Rack" to organize shelves and bins.',
+              strings.noRacksYetHint,
               style: TextStyle(fontSize: 12.5, color: tokens.muted),
             )
           else

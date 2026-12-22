@@ -940,5 +940,24 @@ void main() {
       'remote-del-cat',
       'replaced-cat',
     ]);
+
+    expect(store.activeStores.length, 2);
+    expect(store.archivedStores.length, 1);
+    expect(store.resolveActiveScopeId(s1.storeId), s1.storeId);
+    expect(
+      store.resolveActiveScopeId('missing-store'),
+      StoreController.allLocationsId,
+    );
+    expect(
+      store.resolveActiveScopeId(store.archivedStores.single.storeId),
+      StoreController.allLocationsId,
+    );
+    final bootstrap = store.exportOrBootstrapBundle(
+      'remote-peer-1',
+      storeName: 'Remote Branch',
+    );
+    expect(bootstrap.store.storeId, 'remote-peer-1');
+    expect(bootstrap.store.name, 'Remote Branch');
+    expect(bootstrap.items, isEmpty);
   });
 }

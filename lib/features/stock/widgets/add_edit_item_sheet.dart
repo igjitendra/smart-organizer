@@ -381,6 +381,7 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
                     if (settings.enableLocationsHierarchy &&
                         bins.isNotEmpty) ...<Widget>[
                       DropdownButtonFormField<String>(
+                        key: ValueKey<String>('add_item_bin_$_storeId'),
                         initialValue: _binId,
                         decoration: InputDecoration(
                           labelText: strings.binLabel,

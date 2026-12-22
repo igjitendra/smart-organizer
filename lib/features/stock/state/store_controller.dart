@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -120,6 +121,7 @@ class StoreController extends ChangeNotifier {
 
   final KhataReorderController? _khataController;
   SettingsController? _settingsController;
+  Future<void> Function(Set<String> activePaths)? _onCleanupPhotos;
   String _fallbackActiveStoreId = allLocationsId;
 
   final List<GodownStore> _stores = <GodownStore>[];
@@ -134,8 +136,10 @@ class StoreController extends ChangeNotifier {
   StoreController({
     KhataReorderController? khataController,
     SettingsController? settingsController,
+    Future<void> Function(Set<String> activePaths)? onCleanupPhotos,
   }) : _khataController = khataController,
-       _settingsController = settingsController {
+       _settingsController = settingsController,
+       _onCleanupPhotos = onCleanupPhotos {
     _khataController?.setTombstoneObserver(_reloadStoresOnly);
   }
 
@@ -144,11 +148,41 @@ class StoreController extends ChangeNotifier {
     _settingsController = settingsController;
   }
 
+  /// Registers an optional orphan-photo cleanup hook called after deletions.
+  void bindPhotoCleanup(
+    Future<void> Function(Set<String> activePaths)? onCleanupPhotos,
+  ) {
+    _onCleanupPhotos = onCleanupPhotos;
+  }
+
   /// Active (non-archived) stores ordered by creation time.
   List<GodownStore> get stores {
     final active = _stores.where((s) => !s.isArchived).toList(growable: false)
       ..sort(_compareStores);
     return List<GodownStore>.unmodifiable(active);
+  }
+
+  /// Alias for [stores] matching UI callers.
+  List<GodownStore> get activeStores => stores;
+
+  /// Archived stores ordered by creation time.
+  List<GodownStore> get archivedStores {
+    final archived = _stores.where((s) => s.isArchived).toList(growable: false)
+      ..sort(_compareStores);
+    return List<GodownStore>.unmodifiable(archived);
+  }
+
+  /// Resolves [rawStoreId] safely to `allLocationsId` if the referenced store is missing or archived.
+  String resolveActiveScopeId(String rawStoreId) {
+    final trimmed = rawStoreId.trim();
+    if (trimmed.isEmpty || trimmed == allLocationsId) {
+      return allLocationsId;
+    }
+    final store = storeById(trimmed);
+    if (store == null || store.isArchived) {
+      return allLocationsId;
+    }
+    return store.storeId;
   }
 
   /// All stores including archived ones.
@@ -601,6 +635,9 @@ class StoreController extends ChangeNotifier {
       await LocalStore.writeStore(updatedStore);
       _upsertById(_stores, updatedStore, (s) => s.storeId);
     }
+    if (existing.photoPaths.isNotEmpty) {
+      _schedulePhotoCleanup();
+    }
     notifyListeners();
   }
 
@@ -735,6 +772,9 @@ class StoreController extends ChangeNotifier {
       );
       await LocalStore.writeStore(updatedStore);
       _upsertById(_stores, updatedStore, (s) => s.storeId);
+    }
+    if (bin.photoPaths.isNotEmpty) {
+      _schedulePhotoCleanup();
     }
     notifyListeners();
   }
@@ -1054,6 +1094,7 @@ class StoreController extends ChangeNotifier {
       _upsertById(_stores, updatedStore, (s) => s.storeId);
     }
 
+    _schedulePhotoCleanup();
     notifyListeners();
   }
 
@@ -1168,6 +1209,32 @@ class StoreController extends ChangeNotifier {
 
     notifyListeners();
     return outcome;
+  }
+
+  /// Exports an existing store bundle or creates an empty bootstrap bundle for initial peer LAN sync.
+  StoreSyncBundle exportOrBootstrapBundle(
+    String storeId, {
+    String storeName = '',
+  }) {
+    if (storeById(storeId) != null) {
+      return exportStoreBundle(storeId);
+    }
+    final cleanName = storeName.trim().isEmpty
+        ? 'Synced Store'
+        : storeName.trim();
+    return StoreSyncBundle(
+      exportedAtMs: DateTime.now().millisecondsSinceEpoch,
+      store: GodownStore(
+        storeId: storeId,
+        name: cleanName,
+        code: _resolveStoreCode(cleanName, ''),
+      ),
+      categories: List<MaterialCategory>.unmodifiable(_categories),
+      deletedCategoryIds: List<String>.unmodifiable(
+        _settingsController?.deletedCategoryIds ??
+            LocalStore.readDeletedCategoryIds(),
+      ),
+    );
   }
 
   /// Exports a self-contained [StoreSyncBundle] for [storeId] ready for QR or LAN sync.
@@ -1589,6 +1656,12 @@ class StoreController extends ChangeNotifier {
     for (final item in merged) {
       await writeFn(item);
     }
+  }
+
+  void _schedulePhotoCleanup() {
+    final cb = _onCleanupPhotos;
+    if (cb == null) return;
+    unawaited(cb(allReferencedPhotoPaths()));
   }
 
   void _reloadStoresOnly() {

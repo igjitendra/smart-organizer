@@ -5,6 +5,7 @@ import 'package:smart_organizer/core/database/local_store.dart';
 import 'package:smart_organizer/features/khata_reorder/state/khata_reorder_controller.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
+import 'package:smart_organizer/services/photo_proof_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ Future<void> main() async {
   final storeController = StoreController(
     khataController: khataController,
     settingsController: settingsController,
+    onCleanupPhotos: (paths) => PhotoProofService.deleteOrphanedPhotos(paths),
   )..load();
 
   runApp(

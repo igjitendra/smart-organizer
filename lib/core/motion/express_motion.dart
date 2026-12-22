@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 
 /// Lebar-matched motion timings, springs, and shape radii.
 abstract final class Express {
@@ -63,7 +64,9 @@ class ExpressSquish extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
+    this.scale,
     this.scaleDown = 0.96,
+    this.haptic = false,
     this.borderRadius,
     this.enabled = true,
   });
@@ -71,7 +74,9 @@ class ExpressSquish extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final double? scale;
   final double scaleDown;
+  final bool haptic;
   final BorderRadius? borderRadius;
   final bool enabled;
 
@@ -95,15 +100,22 @@ class _ExpressSquishState extends State<ExpressSquish> {
   @override
   Widget build(BuildContext context) {
     final interactive = _isInteractive;
+    final targetScale = widget.scale ?? widget.scaleDown;
+    final noAnim = MediaQuery.disableAnimationsOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: interactive ? (_) => _setPressed(true) : null,
       onTapUp: interactive ? (_) => _setPressed(false) : null,
       onTapCancel: interactive ? () => _setPressed(false) : null,
-      onTap: interactive ? widget.onTap : null,
+      onTap: interactive && widget.onTap != null
+          ? () {
+              if (widget.haptic) HapticFeedback.lightImpact();
+              widget.onTap!();
+            }
+          : null,
       onLongPress: interactive ? widget.onLongPress : null,
       child: AnimatedScale(
-        scale: _pressed ? widget.scaleDown : 1.0,
+        scale: (_pressed && !noAnim) ? targetScale : 1.0,
         duration: Express.fast,
         curve: Express.settle,
         child: widget.borderRadius == null

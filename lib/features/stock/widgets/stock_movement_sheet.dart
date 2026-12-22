@@ -28,6 +28,7 @@ class StockMovementSheet extends StatefulWidget {
     this.variant,
     this.preselectedParty,
     this.preselectedToBinId,
+    this.maxReturnHintQty,
   });
 
   final MovementType initialType;
@@ -35,6 +36,7 @@ class StockMovementSheet extends StatefulWidget {
   final SizeVariant? variant;
   final PartyProfile? preselectedParty;
   final String? preselectedToBinId;
+  final double? maxReturnHintQty;
 
   static Future<MovementOutcome?> show(
     BuildContext context, {
@@ -43,6 +45,7 @@ class StockMovementSheet extends StatefulWidget {
     SizeVariant? variant,
     PartyProfile? preselectedParty,
     String? preselectedToBinId,
+    double? maxReturnHintQty,
   }) {
     return showModalBottomSheet<MovementOutcome>(
       context: context,
@@ -54,6 +57,7 @@ class StockMovementSheet extends StatefulWidget {
         variant: variant,
         preselectedParty: preselectedParty,
         preselectedToBinId: preselectedToBinId,
+        maxReturnHintQty: maxReturnHintQty,
       ),
     );
   }
@@ -86,7 +90,9 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
     final storeCtrl = context.read<StoreController>();
 
     _type = widget.initialType;
-    final scopedItems = storeCtrl.itemsForScope(settings.activeStoreId);
+    final scopedItems = storeCtrl.itemsForScope(
+      storeCtrl.resolveActiveScopeId(settings.activeStoreId),
+    );
     final chosenItem =
         widget.item ?? (scopedItems.isNotEmpty ? scopedItems.first : null);
     _selectedItemId = chosenItem?.itemId;
@@ -108,6 +114,12 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
           _rateCtrl.text = variants.first.unitRate.toString();
         }
       }
+    }
+
+    if (_type == MovementType.returnIn &&
+        widget.maxReturnHintQty != null &&
+        widget.maxReturnHintQty! > 0) {
+      _qtyCtrl.text = AppFormatters.formatNumber(widget.maxReturnHintQty!);
     }
 
     _selectedPartyId = widget.preselectedParty?.partyId;
@@ -334,7 +346,8 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
     final tokens = context.tokens;
     final scheme = context.colors;
 
-    final scopedItems = storeCtrl.itemsForScope(settings.activeStoreId);
+    final scopeId = storeCtrl.resolveActiveScopeId(settings.activeStoreId);
+    final scopedItems = storeCtrl.itemsForScope(scopeId);
     final selectedItem = _selectedItemId != null
         ? storeCtrl.itemById(_selectedItemId!)
         : null;
@@ -358,9 +371,7 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
     }
 
     final parties = settings.enablePartyKhata
-        ? khataCtrl.partiesForStore(
-            selectedVariant?.storeId ?? settings.activeStoreId,
-          )
+        ? khataCtrl.partiesForStore(selectedVariant?.storeId ?? scopeId)
         : const <PartyProfile>[];
     final preview = _previewBalance(selectedVariant);
     final unitStr = selectedVariant == null
@@ -449,6 +460,7 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
               if (itemVariants.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
+                  key: ValueKey<String>('mv_var_${_selectedItemId ?? ''}'),
                   initialValue:
                       itemVariants.any((v) => v.variantId == _selectedVariantId)
                       ? _selectedVariantId
@@ -482,8 +494,28 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                       ? strings.targetQtyLabel
                       : strings.quantityLabel,
                   suffixText: unitStr,
+                  helperText:
+                      (_type == MovementType.returnIn &&
+                          widget.maxReturnHintQty != null &&
+                          widget.maxReturnHintQty! > 0)
+                      ? '${strings.pendingWithPartyPrefix} ${AppFormatters.formatQty(widget.maxReturnHintQty!, unitStr)}'
+                      : null,
                 ),
               ),
+              if (_type == MovementType.returnIn &&
+                  widget.maxReturnHintQty != null &&
+                  (double.tryParse(_qtyCtrl.text.trim()) ?? 0) >
+                      widget.maxReturnHintQty! + 0.0001) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  '${strings.pendingWithPartyPrefix} ${AppFormatters.formatQty(widget.maxReturnHintQty!, unitStr)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.lowStock,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -539,6 +571,9 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                 const SizedBox(height: 10),
                 if (stores.length > 1)
                   DropdownButtonFormField<String>(
+                    key: ValueKey<String>(
+                      'mv_dst_store_${_selectedVariantId ?? ''}',
+                    ),
                     initialValue: stores.any((s) => s.storeId == destStoreId)
                         ? destStoreId
                         : stores.first.storeId,
@@ -565,6 +600,7 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                     destBins.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
+                    key: ValueKey<String>('mv_tbin_$destStoreId'),
                     initialValue: _targetBinId,
                     decoration: InputDecoration(
                       labelText: strings.destBinLabel,
@@ -589,6 +625,7 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                   destBins.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
+                  key: ValueKey<String>('mv_rbin_$destStoreId'),
                   initialValue: _targetBinId,
                   decoration: InputDecoration(labelText: strings.destBinLabel),
                   items: <DropdownMenuItem<String>>[
@@ -612,6 +649,9 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                   parties.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String?>(
+                  key: ValueKey<String>(
+                    'mv_party_${selectedVariant?.storeId ?? scopeId}',
+                  ),
                   initialValue:
                       parties.any((p) => p.partyId == _selectedPartyId)
                       ? _selectedPartyId

@@ -344,7 +344,7 @@ class _StoreQrSyncSheetState extends State<StoreQrSyncSheet> {
                 OutlinedButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: offlineQr!));
-                    AppToast.show(context, 'Sync code copied');
+                    AppToast.show(context, strings.syncCodeCopied);
                   },
                   icon: const Icon(LucideIcons.copy, size: 16),
                   label: Text(strings.share),

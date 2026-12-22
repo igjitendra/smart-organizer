@@ -78,7 +78,7 @@ class CategoryBreakdownCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(LucideIcons.pieChart, size: 16, color: scheme.primary),
+              Icon(LucideIcons.chartPie, size: 16, color: scheme.primary),
               const SizedBox(width: 7),
               Text(
                 strings.categoryChartTitle,

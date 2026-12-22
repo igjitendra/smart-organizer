@@ -167,7 +167,7 @@ class _AddPartySheetState extends State<AddPartySheet> {
               controller: _nameCtrl,
               autofocus: widget.existingParty == null,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name *'),
+              decoration: InputDecoration(labelText: strings.nameRequiredLabel),
             ),
             const SizedBox(height: 10),
             Row(
@@ -176,8 +176,8 @@ class _AddPartySheetState extends State<AddPartySheet> {
                   child: TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone (optional)',
+                    decoration: InputDecoration(
+                      labelText: strings.phoneOptionalLabel,
                     ),
                   ),
                 ),
@@ -185,7 +185,9 @@ class _AddPartySheetState extends State<AddPartySheet> {
                 Expanded(
                   child: TextField(
                     controller: _siteCtrl,
-                    decoration: const InputDecoration(labelText: 'Site / Dept'),
+                    decoration: InputDecoration(
+                      labelText: strings.siteDeptLabel,
+                    ),
                   ),
                 ),
               ],

@@ -913,4 +913,41 @@ void main() {
       await server.stop();
     }
   });
+
+  test('Bounded gzip guards reject oversized snapshot QRs and LAN request bodies', () async {
+    final oversizedSnapshotBytes = gzip.encode(utf8.encode(' ' * (300 * 1024)));
+    final oversizedQr =
+        'so-snap://${base64Url.encode(oversizedSnapshotBytes).replaceAll('=', '')}';
+    expect(StoreSyncCodec.decodeSnapshotQr(oversizedQr), isNull);
+
+    const hostBundle = StoreSyncBundle(
+      store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    );
+    final server = await StoreLanSyncServer.start(
+      storeId: 's1',
+      storeName: 'Main',
+      onExchange: (_) async => hostBundle,
+    );
+    final client = HttpClient();
+    try {
+      final oversizedLanBody = gzip.encode(
+        utf8.encode(' ' * (33 * 1024 * 1024)),
+      );
+      final req = await client.post('127.0.0.1', server.port, '/sync');
+      req.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+      req.headers.contentType = ContentType.json;
+      req.headers.set(
+        HttpHeaders.authorizationHeader,
+        'Bearer ${server.token}',
+      );
+      req.headers.set('x-sync-token', server.token);
+      req.add(oversizedLanBody);
+      final resp = await req.close();
+      await resp.drain<void>();
+      expect(resp.statusCode, HttpStatus.badRequest);
+    } finally {
+      client.close(force: true);
+      await server.stop();
+    }
+  });
 }

@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../../../core/utils/map_read.dart';
 import '../../khata_reorder/data/party_entry.dart';
@@ -234,6 +235,7 @@ abstract final class StoreSyncCodec {
   static const String liveSyncPrefix = 'so-sync://';
   static const int defaultMaxQrBytes = 2500;
   static const int defaultMaxVariants = 120;
+  static const int maxSnapshotDecompressedBytes = 256 * 1024;
   static const double _qtyEpsilon = 1e-9;
 
   /// Encodes [bundle] into a `so-snap://` gzip + base64url QR string.
@@ -880,7 +882,11 @@ abstract final class StoreSyncCodec {
     if (body.isEmpty) return null;
     try {
       final rawBytes = base64Url.decode(base64Url.normalize(body));
-      final jsonBytes = gzip.decode(rawBytes);
+      final jsonBytes = _decodeGzipBounded(
+        rawBytes,
+        maxDecompressedBytes: maxSnapshotDecompressedBytes,
+      );
+      if (jsonBytes == null) return null;
       final decoded = jsonDecode(utf8.decode(jsonBytes));
       if (decoded is Map<String, dynamic>) return decoded;
       if (decoded is Map) {
@@ -890,5 +896,33 @@ abstract final class StoreSyncCodec {
     } catch (_) {
       return null;
     }
+  }
+
+  static List<int>? _decodeGzipBounded(
+    List<int> compressed, {
+    required int maxDecompressedBytes,
+  }) {
+    final out = BytesBuilder(copy: false);
+    var exceeded = false;
+    final sink = ByteConversionSink.withCallback((List<int> chunk) {
+      if (exceeded) return;
+      if (out.length + chunk.length > maxDecompressedBytes) {
+        exceeded = true;
+        out.clear();
+        return;
+      }
+      out.add(chunk);
+    });
+    final decoderSink = gzip.decoder.startChunkedConversion(sink);
+    const chunkSize = 4096;
+    for (var i = 0; i < compressed.length && !exceeded; i += chunkSize) {
+      final end = (i + chunkSize < compressed.length)
+          ? i + chunkSize
+          : compressed.length;
+      decoderSink.add(compressed.sublist(i, end));
+    }
+    decoderSink.close();
+    if (exceeded) return null;
+    return out.takeBytes();
   }
 }

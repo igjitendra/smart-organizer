@@ -71,6 +71,19 @@ void main() {
     expect(v2.isLowStock, isTrue);
     expect(v2.isOutOfStock, isFalse);
     expect(v2.specSignature, variant.specSignature);
+    expect(v2.formattedDimensions, 'Dia 0.50 x 20 ft');
+    expect(
+      const SizeVariant(
+        variantId: 'v-nodim',
+        itemId: 'i-1',
+        storeId: 'st-1',
+        binId: '',
+        label: 'Std',
+        quantity: 1,
+        unit: StockUnit.pcs,
+      ).formattedDimensions,
+      '',
+    );
 
     final variantSameSpec = variant.copyWith(
       variantId: 'v-2',

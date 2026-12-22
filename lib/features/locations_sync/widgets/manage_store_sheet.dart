@@ -65,56 +65,16 @@ class _ManageStoreSheetState extends State<ManageStoreSheet> {
   }
 
   Future<void> _renameStore(GodownStore store) async {
-    final strings = context.read<SettingsController>().strings;
-    final nameCtrl = TextEditingController(text: store.name);
-    final codeCtrl = TextEditingController(text: store.code);
-    final noteCtrl = TextEditingController(text: store.addressNote);
-
-    final ok = await showDialog<bool>(
+    final result = await showDialog<({String name, String code, String note})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(strings.edit),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(labelText: strings.placeNameLabel),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: codeCtrl,
-              maxLength: 8,
-              decoration: InputDecoration(
-                labelText: strings.placeCodeLabel,
-                counterText: '',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: noteCtrl,
-              decoration: InputDecoration(labelText: strings.noteLabel),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(strings.save),
-          ),
-        ],
-      ),
+      builder: (_) => _RenameStoreDialog(store: store),
     );
-    if (ok == true && mounted && nameCtrl.text.trim().isNotEmpty) {
+    if (result != null && mounted && result.name.isNotEmpty) {
       await context.read<StoreController>().saveStore(
         store.copyWith(
-          name: nameCtrl.text.trim(),
-          code: codeCtrl.text.trim(),
-          addressNote: noteCtrl.text.trim(),
+          name: result.name,
+          code: result.code,
+          addressNote: result.note,
         ),
       );
     }
@@ -279,7 +239,9 @@ class _ManageStoreSheetState extends State<ManageStoreSheet> {
                       : LucideIcons.chevronDown,
                   size: 16,
                 ),
-                label: Text('Archived (${archivedStores.length})'),
+                label: Text(
+                  '${strings.archiveLabel} (${archivedStores.length})',
+                ),
               ),
               if (_showArchived)
                 ExpressGroup(
@@ -292,7 +254,7 @@ class _ManageStoreSheetState extends State<ManageStoreSheet> {
                         trailing: TextButton(
                           onPressed: () =>
                               storeCtrl.setStoreArchived(s.storeId, false),
-                          child: const Text('Restore'),
+                          child: Text(strings.restoreLabel),
                         ),
                       ),
                   ],
@@ -301,6 +263,82 @@ class _ManageStoreSheetState extends State<ManageStoreSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RenameStoreDialog extends StatefulWidget {
+  const _RenameStoreDialog({required this.store});
+
+  final GodownStore store;
+
+  @override
+  State<_RenameStoreDialog> createState() => _RenameStoreDialogState();
+}
+
+class _RenameStoreDialogState extends State<_RenameStoreDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _codeCtrl;
+  late final TextEditingController _noteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.store.name);
+    _codeCtrl = TextEditingController(text: widget.store.code);
+    _noteCtrl = TextEditingController(text: widget.store.addressNote);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _codeCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.read<SettingsController>().strings;
+    return AlertDialog(
+      title: Text(strings.edit),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          TextField(
+            controller: _nameCtrl,
+            decoration: InputDecoration(labelText: strings.placeNameLabel),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _codeCtrl,
+            maxLength: 8,
+            decoration: InputDecoration(
+              labelText: strings.placeCodeLabel,
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _noteCtrl,
+            decoration: InputDecoration(labelText: strings.noteLabel),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop((
+            name: _nameCtrl.text.trim(),
+            code: _codeCtrl.text.trim(),
+            note: _noteCtrl.text.trim(),
+          )),
+          child: Text(strings.save),
+        ),
+      ],
     );
   }
 }

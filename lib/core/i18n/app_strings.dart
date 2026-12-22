@@ -377,6 +377,55 @@ class AppStrings {
       ? 'तेज़ मात्रा चिप्स (जैसे 1, 5, 10, 25)'
       : 'Quick Qty Presets (e.g. 1, 5, 10, 25)';
 
+  // Additional localized feedback & helper labels
+  String get archiveLabel => hindi ? 'आर्काइव' : 'Archived';
+  String get restoreLabel => hindi ? 'वापस लाएं' : 'Restore';
+  String get syncCodeCopied =>
+      hindi ? 'सिंक कोड कॉपी हो गया' : 'Sync code copied';
+  String get pdfExportFailed =>
+      hindi ? 'PDF रिपोर्ट नहीं बन सकी' : 'PDF export failed';
+  String get binNotFoundLocal =>
+      hindi ? 'यह बिन इस डिवाइस में नहीं मिला' : 'Bin not found locally';
+  String get lanSyncDisabledMsg => hindi
+      ? 'सेटिंग्स में LAN सिंक बंद है'
+      : 'LAN sync is disabled in Settings';
+  String get unrecognizedCodeMsg =>
+      hindi ? 'अमान्य या अनजान कोड:' : 'Unrecognized code:';
+  String get noRacksYetHint => hindi
+      ? 'अभी कोई रैक नहीं है — रैक और बिन जोड़ने के लिए "+ रैक जोड़ें" दबाएं।'
+      : 'No racks yet — tap "+ Add Rack" to organize shelves and bins.';
+  String get modulesTurnedOffMsg => hindi
+      ? 'सेटिंग्स में दोनों मॉड्यूल बंद किए गए हैं।'
+      : 'Both modules are turned OFF in Settings.';
+  String get pendingLabel => hindi ? 'बाकी' : 'Pending';
+  String get dueLabel => hindi ? 'लेना है (Due)' : 'Due';
+  String get payableLabel => hindi ? 'देना है (Payable)' : 'Payable';
+  String get settledLabel => hindi ? 'बराबर (Settled)' : 'Settled';
+  String get pendingItemsSuffix => hindi ? 'सामान बाकी' : 'pending items';
+  String get nameRequiredLabel => hindi ? 'नाम *' : 'Name *';
+  String get phoneOptionalLabel =>
+      hindi ? 'फोन नंबर (वैकल्पिक)' : 'Phone (optional)';
+  String get siteDeptLabel => hindi ? 'साइट / विभाग' : 'Site / Dept';
+  String get estimatedCostLabel => hindi ? 'अनुमानित कीमत' : 'Estimated Cost';
+  String get preferredSupplierLabel =>
+      hindi ? 'पसंदीदा सप्लायर (वैकल्पिक)' : 'Preferred Supplier (optional)';
+  String get amountLabel => hindi ? 'रकम' : 'Amount';
+  String get activeCategoriesSuffix =>
+      hindi ? 'सक्रिय कैटेगरी' : 'active categories';
+  String get defaultDimUnitLabel =>
+      hindi ? 'डिफ़ॉल्ट माप यूनिट' : 'Default Dimension Unit';
+  String get zoneFloorLabel => hindi ? 'ज़ोन / मंज़िल' : 'Zone / Floor';
+  String get binCodeExampleLabel =>
+      hindi ? 'बिन कोड (जैसे RA-S2-B4)' : 'Bin Code (e.g. RA-S2-B4)';
+  String get capacityNoteLabel => hindi
+      ? 'क्षमता / वजन नोट (वैकल्पिक)'
+      : 'Capacity / Weight Note (optional)';
+  String get pendingWithPartyPrefix =>
+      hindi ? 'पार्टी के पास बाकी:' : 'Pending with party:';
+  String deletePartyConfirm(String name) => hindi
+      ? 'क्या $name और उनका पूरा खाता इतिहास हटा दें?'
+      : 'Delete $name and their Khata entries?';
+
   // Helpers
   String unitLabel(StockUnit unit, [String customLabel = '']) {
     if (unit == StockUnit.custom) {

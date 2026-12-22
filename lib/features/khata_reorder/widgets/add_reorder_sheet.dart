@@ -190,15 +190,16 @@ class _AddReorderSheetState extends State<AddReorderSheet> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: 'Estimated Cost (${settings.currencySymbol})',
+                  labelText:
+                      '${strings.estimatedCostLabel} (${settings.currencySymbol})',
                 ),
               ),
             ],
             const SizedBox(height: 10),
             TextField(
               controller: _supplierCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Preferred Supplier (optional)',
+              decoration: InputDecoration(
+                labelText: strings.preferredSupplierLabel,
               ),
             ),
             if (_error != null) ...<Widget>[
