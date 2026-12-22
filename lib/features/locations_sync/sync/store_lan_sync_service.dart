@@ -606,6 +606,14 @@ abstract final class StoreLanSyncClient {
       throw StoreLanSyncException(
         'Could not connect to $cleanHost:$port (${error.message}).',
       );
+    } on HttpException catch (error) {
+      throw StoreLanSyncException(
+        'HTTP error communicating with $cleanHost:$port (${error.message}).',
+      );
+    } on IOException catch (error) {
+      throw StoreLanSyncException(
+        'I/O error communicating with $cleanHost:$port ($error).',
+      );
     } on FormatException catch (error) {
       throw StoreLanSyncException(
         'Invalid JSON received from $cleanHost:$port (${error.message}).',

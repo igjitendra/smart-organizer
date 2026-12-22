@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../lib/core/calc/party_khata_calculator.dart';
@@ -1392,6 +1393,150 @@ Future<void> _verifyTask4Sync() async {
   _expectEqual(ncBA.merged.variants.single.quantity, 11.0, 'ncBA.qty');
   _expectEqual(ncAB.clampedConflictCount, 0, 'ncAB.clamped');
 
+  // 2b. 3-peer convergence after clamped Adjustment + OUT conflict
+  const peerA = adjLocal;
+  const peerB = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i1',
+        storeId: 's1',
+        name: 'Pipe',
+        categoryId: 'pipes',
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: '',
+        label: '1"',
+        quantity: 3,
+        unit: StockUnit.pcs,
+        updatedAtMs: 3000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-new-out',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.outIssue,
+        quantity: 12,
+        signedDelta: -12,
+        balanceBefore: 15,
+        balanceAfter: 3,
+        dateKey: '2026-12-22',
+        createdAtMs: 3000,
+        updatedAtMs: 3000,
+      ),
+    ],
+  );
+  const peerC = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i1',
+        storeId: 's1',
+        name: 'Pipe',
+        categoryId: 'pipes',
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v1',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: '',
+        label: '1"',
+        quantity: 20,
+        unit: StockUnit.pcs,
+        updatedAtMs: 4000,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-later-in',
+        storeId: 's1',
+        itemId: 'i1',
+        variantId: 'v1',
+        type: MovementType.inPurchase,
+        quantity: 5,
+        signedDelta: 5,
+        balanceBefore: 15,
+        balanceAfter: 20,
+        dateKey: '2026-12-22',
+        createdAtMs: 4000,
+        updatedAtMs: 4000,
+      ),
+    ],
+  );
+  final abClamped = StoreSyncCodec.mergeBundles(
+    local: peerA,
+    incoming: peerB,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(
+    abClamped.merged.variants.single.quantity,
+    0.0,
+    '3peer.abClamped.qty',
+  );
+  _expectEqual(abClamped.clampedConflictCount, 1, '3peer.abClamped.count');
+
+  final abThenC = StoreSyncCodec.mergeBundles(
+    local: abClamped.merged,
+    incoming: peerC,
+    localFileExists: (_) => true,
+  );
+  final cThenAb = StoreSyncCodec.mergeBundles(
+    local: peerC,
+    incoming: abClamped.merged,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(abThenC.merged.variants.single.quantity, 5.0, '3peer.abThenC');
+  _expectEqual(cThenAb.merged.variants.single.quantity, 5.0, '3peer.cThenAb');
+  _expectEqual(abThenC.clampedConflictCount, 1, '3peer.abThenC.clamped');
+  _expectEqual(cThenAb.clampedConflictCount, 1, '3peer.cThenAb.clamped');
+
+  final acMerged = StoreSyncCodec.mergeBundles(
+    local: peerA,
+    incoming: peerC,
+    localFileExists: (_) => true,
+  );
+  final acThenB = StoreSyncCodec.mergeBundles(
+    local: acMerged.merged,
+    incoming: peerB,
+    localFileExists: (_) => true,
+  );
+  final bThenAc = StoreSyncCodec.mergeBundles(
+    local: peerB,
+    incoming: acMerged.merged,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(acThenB.merged.variants.single.quantity, 5.0, '3peer.acThenB');
+  _expectEqual(bThenAc.merged.variants.single.quantity, 5.0, '3peer.bThenAc');
+
+  // Peer C2 already knows m-adj locally before merging A+B
+  final c2SyncedAdj = StoreSyncCodec.mergeBundles(
+    local: peerA,
+    incoming: peerC,
+    localFileExists: (_) => true,
+  );
+  final c2ThenAb = StoreSyncCodec.mergeBundles(
+    local: c2SyncedAdj.merged,
+    incoming: abClamped.merged,
+    localFileExists: (_) => true,
+  );
+  final abThenC2 = StoreSyncCodec.mergeBundles(
+    local: abClamped.merged,
+    incoming: c2SyncedAdj.merged,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(c2ThenAb.merged.variants.single.quantity, 5.0, '3peer.c2ThenAb');
+  _expectEqual(abThenC2.merged.variants.single.quantity, 5.0, '3peer.abThenC2');
+
   // 3. Tombstones, cascade deletions & commutative LWW
   const tombA = StoreSyncBundle(
     store: GodownStore(
@@ -1568,6 +1713,108 @@ Future<void> _verifyTask4Sync() async {
     tombAB.merged.items.single.name,
     tombBA.merged.items.single.name,
     'tomb.tieCommutative',
+  );
+
+  // 3b. Deleting a MaterialItem must NOT delete PartyEntry Khata ledger records
+  const itemDeleteKeepKhataA = StoreSyncBundle(
+    store: GodownStore(
+      storeId: 's1',
+      name: 'Main',
+      code: 'M',
+      deletedItemIds: <String>['i-del'],
+      updatedAtMs: 2000,
+    ),
+    parties: <PartyProfile>[
+      PartyProfile(
+        partyId: 'p-keep',
+        storeId: 's1',
+        name: 'Ramesh',
+        updatedAtMs: 1000,
+      ),
+    ],
+  );
+  const itemDeleteKeepKhataB = StoreSyncBundle(
+    store: GodownStore(storeId: 's1', name: 'Main', code: 'M'),
+    items: <MaterialItem>[
+      MaterialItem(
+        itemId: 'i-del',
+        storeId: 's1',
+        name: 'Deleted Pipe',
+        updatedAtMs: 1000,
+      ),
+    ],
+    variants: <SizeVariant>[
+      SizeVariant(
+        variantId: 'v-del',
+        itemId: 'i-del',
+        storeId: 's1',
+        label: '1"',
+        quantity: 5,
+      ),
+    ],
+    movements: <StockMovement>[
+      StockMovement(
+        movementId: 'm-del',
+        storeId: 's1',
+        itemId: 'i-del',
+        variantId: 'v-del',
+        type: MovementType.opening,
+        quantity: 5,
+        signedDelta: 5,
+        dateKey: '2026-12-22',
+      ),
+    ],
+    partyEntries: <PartyEntry>[
+      PartyEntry(
+        entryId: 'pe-item-history',
+        storeId: 's1',
+        partyId: 'p-keep',
+        itemId: 'i-del',
+        variantId: 'v-del',
+        entryType: PartyEntryType.materialIssued,
+        itemSummary: 'Deleted Pipe',
+        sizeLabelSnapshot: '1"',
+        quantity: 5,
+        unit: 'pcs',
+        amount: 500,
+        dateKey: '2026-12-22',
+        createdAtMs: 1000,
+        updatedAtMs: 1000,
+      ),
+    ],
+  );
+  final keepKhataAB = StoreSyncCodec.mergeBundles(
+    local: itemDeleteKeepKhataA,
+    incoming: itemDeleteKeepKhataB,
+    localFileExists: (_) => true,
+  );
+  final keepKhataBA = StoreSyncCodec.mergeBundles(
+    local: itemDeleteKeepKhataB,
+    incoming: itemDeleteKeepKhataA,
+    localFileExists: (_) => true,
+  );
+  _expectEqual(keepKhataAB.merged.items.length, 0, 'keepKhataAB.items');
+  _expectEqual(keepKhataAB.merged.variants.length, 0, 'keepKhataAB.variants');
+  _expectEqual(keepKhataAB.merged.movements.length, 0, 'keepKhataAB.movements');
+  _expectEqual(
+    keepKhataAB.merged.partyEntries.length,
+    1,
+    'keepKhataAB.partyEntries.length',
+  );
+  _expectEqual(
+    keepKhataAB.merged.partyEntries.single.entryId,
+    'pe-item-history',
+    'keepKhataAB.partyEntries.entryId',
+  );
+  _expectEqual(
+    keepKhataBA.merged.partyEntries.length,
+    1,
+    'keepKhataBA.partyEntries.length',
+  );
+  _expectEqual(
+    keepKhataBA.merged.partyEntries.single.entryId,
+    'pe-item-history',
+    'keepKhataBA.partyEntries.entryId',
   );
 
   // 4. Snapshot QR & Live Sync QR + capacity guards
@@ -1758,6 +2005,63 @@ Future<void> _verifyTask4Sync() async {
       server.token,
       'lanSync.qrPayload',
     );
+
+    // 5b. HttpException on invalid peer bytes wraps into StoreLanSyncException and falls back across hosts
+    final acceptedSockets = <Socket>[];
+    final badHostServer = await ServerSocket.bind(
+      InternetAddress('127.0.0.2'),
+      server.port,
+    );
+    badHostServer.listen((socket) {
+      acceptedSockets.add(socket);
+      var sent = false;
+      socket.listen(
+        (_) async {
+          if (sent) return;
+          sent = true;
+          socket.add(utf8.encode('NOT_HTTP_RESPONSE\r\n\r\n'));
+          await socket.flush();
+          await socket.close();
+        },
+        onError: (_) {},
+        cancelOnError: true,
+      );
+    });
+    try {
+      var wrappedHttpErr = false;
+      try {
+        await StoreLanSyncClient.syncWithHost(
+          host: '127.0.0.2',
+          port: server.port,
+          token: server.token,
+          localBundle: peerBundle,
+        );
+      } on StoreLanSyncException catch (e) {
+        wrappedHttpErr = e.statusCode == null;
+      }
+      _expectTrue(wrappedHttpErr, 'lanSync.wrapsHttpException');
+
+      final fallbackMerged = await StoreLanSyncClient.syncWithEndpoint(
+        endpoint: StoreLiveSyncEndpoint(
+          hosts: <String>['127.0.0.2', '127.0.0.1'],
+          port: server.port,
+          token: server.token,
+          storeId: 's1',
+          storeName: 'Main',
+        ),
+        localBundle: peerBundle,
+      );
+      _expectEqual(
+        fallbackMerged.items.length,
+        2,
+        'lanSync.httpExceptionFallback',
+      );
+    } finally {
+      for (final socket in acceptedSockets) {
+        socket.destroy();
+      }
+      await badHostServer.close();
+    }
   } finally {
     await server.stop();
   }

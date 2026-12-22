@@ -588,8 +588,7 @@ abstract final class StoreSyncCodec {
     ]) {
       if (entry.entryId.isEmpty ||
           deletedPartyEntrySet.contains(entry.entryId) ||
-          deletedPartySet.contains(entry.partyId) ||
-          (entry.itemId != null && deletedItemSet.contains(entry.itemId))) {
+          deletedPartySet.contains(entry.partyId)) {
         continue;
       }
       mergedEntryMap.putIfAbsent(entry.entryId, () => entry);
@@ -668,36 +667,41 @@ abstract final class StoreSyncCodec {
     final latestAdjIsUnseenPeer =
         latestAdj != null && !localMovementIds.contains(latestAdj.movementId);
 
-    if (latestAdj == null && unseenPeerMovements.isEmpty) {
+    if (!latestAdjIsUnseenPeer && unseenPeerMovements.isEmpty) {
       return (quantity: localVariant.quantity, clamped: false);
     }
 
     double runningQty;
     List<StockMovement> deltaMovements;
-    if (latestAdjIsUnseenPeer) {
+    if (latestAdj != null) {
+      // Replay deterministically from the latest adjustment across all strictly
+      // newer movements whenever an adjustment is unseen or peer movements arrive,
+      // ensuring 3-peer convergence even after an earlier clamped merge.
       runningQty = latestAdj.balanceAfter;
       deltaMovements = allMovements
           .where((m) => _isAfterAdjustment(m, latestAdj))
           .toList(growable: false);
     } else {
       runningQty = localVariant.quantity;
-      deltaMovements = unseenPeerMovements
-          .where((m) => _isAfterAdjustment(m, latestAdj))
-          .toList(growable: false);
+      deltaMovements = List<StockMovement>.of(unseenPeerMovements);
     }
 
     deltaMovements.sort(_compareMovements);
+    var clamped = false;
     for (final mv in deltaMovements) {
       runningQty += mv.signedDelta;
+      if (runningQty < -_qtyEpsilon) {
+        runningQty = 0.0;
+        clamped = true;
+      } else if (runningQty < _qtyEpsilon) {
+        runningQty = 0.0;
+      }
     }
 
-    if (runningQty < -_qtyEpsilon) {
-      return (quantity: 0.0, clamped: true);
-    }
     if (runningQty < _qtyEpsilon) {
-      return (quantity: 0.0, clamped: false);
+      runningQty = 0.0;
     }
-    return (quantity: runningQty, clamped: false);
+    return (quantity: runningQty, clamped: clamped);
   }
 
   static bool _isAfterAdjustment(
