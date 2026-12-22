@@ -1,3 +1,5 @@
+import '../lib/core/calc/party_khata_calculator.dart';
+import '../lib/core/calc/stock_calculator.dart';
 import '../lib/core/utils/date_utils.dart';
 import '../lib/core/utils/formatters.dart';
 import '../lib/features/khata_reorder/data/party_entry.dart';
@@ -21,6 +23,18 @@ void _expectEqual(Object? actual, Object? expected, String label) {
 void _expectTrue(bool condition, String label) {
   if (!condition) {
     throw AssertionError('$label: expected true, got false');
+  }
+}
+
+void _expectThrowsValidation(void Function() fn, String label) {
+  var threw = false;
+  try {
+    fn();
+  } on MovementValidationException {
+    threw = true;
+  }
+  if (!threw) {
+    throw AssertionError('$label: expected MovementValidationException');
   }
 }
 
@@ -371,5 +385,422 @@ void main() {
   _expectEqual(badMv.quantity, 0.0, 'badMv.quantity');
   _expectEqual(badMv.toStoreId, null, 'badMv.toStoreId');
 
-  print('ALL PURE DART CHECKS PASSED (Task 1 + Task 2)');
+  // Task 3: StockCalculator & PartyKhataCalculator checks
+  var seq = 0;
+  String nextId() => 'calc-${++seq}';
+
+  final created = StockCalculator.createOpeningVariant(
+    variant: const SizeVariant(
+      variantId: 'v1',
+      itemId: 'i1',
+      storeId: 's1',
+      binId: 'b1',
+      label: '1/2"',
+      quantity: 50,
+      unit: StockUnit.pcs,
+    ),
+    dateKey: '2026-12-22',
+    nowMs: 1000,
+    idGen: nextId,
+  );
+  _expectEqual(
+    created.openingMovement?.type,
+    MovementType.opening,
+    'createOpeningVariant.type',
+  );
+  _expectEqual(
+    created.openingMovement?.signedDelta,
+    50.0,
+    'createOpeningVariant.signedDelta',
+  );
+
+  final zeroOpen = StockCalculator.createOpeningVariant(
+    variant: const SizeVariant(
+      variantId: 'v0',
+      itemId: 'i1',
+      storeId: 's1',
+      binId: 'b1',
+      label: '3/4"',
+      quantity: 0,
+      unit: StockUnit.pcs,
+    ),
+    dateKey: '2026-12-22',
+    nowMs: 1000,
+    idGen: nextId,
+  );
+  _expectEqual(
+    zeroOpen.openingMovement,
+    null,
+    'createOpeningVariant(qty=0).openingMovement',
+  );
+
+  _expectThrowsValidation(
+    () => StockCalculator.createOpeningVariant(
+      variant: const SizeVariant(
+        variantId: 'vneg',
+        itemId: 'i1',
+        storeId: 's1',
+        binId: 'b1',
+        label: '3/4"',
+        quantity: -2,
+        unit: StockUnit.pcs,
+      ),
+      dateKey: '2026-12-22',
+      nowMs: 1000,
+      idGen: nextId,
+    ),
+    'createOpeningVariant(negative)',
+  );
+
+  const srcItem = MaterialItem(
+    itemId: 'i1',
+    storeId: 's1',
+    name: 'GI Pipe',
+    brandOrGrade: 'Tata',
+    categoryId: 'pipes',
+  );
+  _expectThrowsValidation(
+    () => StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: created.variant,
+      type: MovementType.outIssue,
+      quantity: 0,
+      dateKey: '2026-12-22',
+      nowMs: 1100,
+      idGen: nextId,
+    ),
+    'outIssue(qty=0)',
+  );
+  _expectThrowsValidation(
+    () => StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: created.variant,
+      type: MovementType.outIssue,
+      quantity: -5,
+      dateKey: '2026-12-22',
+      nowMs: 1100,
+      idGen: nextId,
+    ),
+    'outIssue(qty=-5)',
+  );
+  _expectThrowsValidation(
+    () => StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: created.variant,
+      type: MovementType.outIssue,
+      quantity: 51,
+      dateKey: '2026-12-22',
+      nowMs: 1100,
+      idGen: nextId,
+    ),
+    'outIssue(exceeds stock)',
+  );
+
+  // Same-store whole move vs partial split
+  const srcVar = SizeVariant(
+    variantId: 'v1',
+    itemId: 'i1',
+    storeId: 's1',
+    binId: 'b1',
+    label: '1/2"',
+    quantity: 100,
+    unit: StockUnit.pcs,
+  );
+  final wholeMove = StockCalculator.applyMovement(
+    sourceItem: srcItem,
+    sourceVariant: srcVar,
+    type: MovementType.transferOut,
+    quantity: 100,
+    targetStoreId: 's1',
+    targetBinId: 'b3',
+    targetStoreItems: const <MaterialItem>[srcItem],
+    targetStoreVariants: const <SizeVariant>[srcVar],
+    dateKey: '2026-12-22',
+    nowMs: 1500,
+    idGen: nextId,
+  );
+  _expectEqual(wholeMove.updatedSourceVariant.binId, 'b3', 'wholeMove.binId');
+  _expectEqual(wholeMove.updatedSourceVariant.quantity, 100.0, 'wholeMove.qty');
+  _expectEqual(wholeMove.movements.length, 2, 'wholeMove.movements.length');
+  _expectEqual(
+    wholeMove.movements[0].transferGroupId,
+    wholeMove.movements[1].transferGroupId,
+    'wholeMove.transferGroupId',
+  );
+
+  final partial = StockCalculator.applyMovement(
+    sourceItem: srcItem,
+    sourceVariant: srcVar,
+    type: MovementType.transferOut,
+    quantity: 20,
+    targetStoreId: 's1',
+    targetBinId: 'b2',
+    targetStoreItems: const <MaterialItem>[srcItem],
+    targetStoreVariants: const <SizeVariant>[srcVar],
+    dateKey: '2026-12-22',
+    nowMs: 2000,
+    idGen: nextId,
+  );
+  _expectEqual(partial.updatedSourceVariant.quantity, 80.0, 'partial.srcQty');
+  _expectEqual(partial.destinationVariant?.binId, 'b2', 'partial.destBin');
+  _expectEqual(partial.destinationVariant?.quantity, 20.0, 'partial.destQty');
+
+  // Cross-godown without SKU
+  const destNoSkuItem = MaterialItem(
+    itemId: 'i2',
+    storeId: 's2',
+    name: 'gi pipe',
+    brandOrGrade: 'tata',
+    categoryId: 'pipes',
+  );
+  const destNoSkuVar = SizeVariant(
+    variantId: 'v2',
+    itemId: 'i2',
+    storeId: 's2',
+    binId: 'b9',
+    label: '1/2"',
+    quantity: 5,
+    unit: StockUnit.pcs,
+  );
+  final crossNoSku = StockCalculator.applyMovement(
+    sourceItem: srcItem,
+    sourceVariant: partial.updatedSourceVariant,
+    type: MovementType.transferOut,
+    quantity: 15,
+    targetStoreId: 's2',
+    targetBinId: 'b9',
+    targetStoreItems: const <MaterialItem>[destNoSkuItem],
+    targetStoreVariants: const <SizeVariant>[destNoSkuVar],
+    dateKey: '2026-12-22',
+    nowMs: 3000,
+    idGen: nextId,
+  );
+  _expectEqual(
+    crossNoSku.createdDestinationItem,
+    null,
+    'crossNoSku.createdDestinationItem',
+  );
+  _expectEqual(
+    crossNoSku.destinationVariant?.variantId,
+    'v2',
+    'crossNoSku.destVariantId',
+  );
+  _expectEqual(
+    crossNoSku.destinationVariant?.quantity,
+    20.0,
+    'crossNoSku.destQty',
+  );
+
+  // Cross-godown with SKU and clone when absent
+  const skuItem = MaterialItem(
+    itemId: 'i-sku',
+    storeId: 's1',
+    name: 'Copper Rod',
+    skuOrCode: 'CU-12',
+    categoryId: 'metal',
+  );
+  const skuVar = SizeVariant(
+    variantId: 'v-sku',
+    itemId: 'i-sku',
+    storeId: 's1',
+    binId: 'b1',
+    label: '12 mm',
+    quantity: 40,
+    unit: StockUnit.kg,
+  );
+  const skuDestItem = MaterialItem(
+    itemId: 'i-sku-2',
+    storeId: 's2',
+    name: 'Other Name',
+    skuOrCode: ' cu-12 ',
+    categoryId: 'metal',
+  );
+  final crossSku = StockCalculator.applyMovement(
+    sourceItem: skuItem,
+    sourceVariant: skuVar,
+    type: MovementType.transferOut,
+    quantity: 10,
+    targetStoreId: 's2',
+    targetBinId: 'b4',
+    targetStoreItems: const <MaterialItem>[skuDestItem],
+    targetStoreVariants: const <SizeVariant>[],
+    dateKey: '2026-12-22',
+    nowMs: 3100,
+    idGen: nextId,
+  );
+  _expectEqual(
+    crossSku.createdDestinationItem,
+    null,
+    'crossSku.createdDestinationItem',
+  );
+  _expectEqual(
+    crossSku.destinationVariant?.itemId,
+    'i-sku-2',
+    'crossSku.destItemId',
+  );
+
+  final crossClone = StockCalculator.applyMovement(
+    sourceItem: skuItem,
+    sourceVariant: crossSku.updatedSourceVariant,
+    type: MovementType.transferOut,
+    quantity: 5,
+    targetStoreId: 's3',
+    targetBinId: 'b7',
+    targetStoreItems: const <MaterialItem>[],
+    targetStoreVariants: const <SizeVariant>[],
+    dateKey: '2026-12-22',
+    nowMs: 3200,
+    idGen: nextId,
+  );
+  _expectTrue(
+    crossClone.createdDestinationItem != null,
+    'crossClone.createdDestinationItem',
+  );
+  _expectEqual(
+    crossClone.createdDestinationItem?.storeId,
+    's3',
+    'crossClone.storeId',
+  );
+
+  // Adjustment validation and signedDelta
+  _expectThrowsValidation(
+    () => StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: srcVar,
+      type: MovementType.adjustment,
+      quantity: 0,
+      dateKey: '2026-12-22',
+      nowMs: 4000,
+      idGen: nextId,
+    ),
+    'adjustment(null target)',
+  );
+  _expectThrowsValidation(
+    () => StockCalculator.applyMovement(
+      sourceItem: srcItem,
+      sourceVariant: srcVar,
+      type: MovementType.adjustment,
+      quantity: 0,
+      adjustmentTargetQty: -1,
+      dateKey: '2026-12-22',
+      nowMs: 4000,
+      idGen: nextId,
+    ),
+    'adjustment(negative target)',
+  );
+  final adj = StockCalculator.applyMovement(
+    sourceItem: srcItem,
+    sourceVariant: srcVar,
+    type: MovementType.adjustment,
+    quantity: 0,
+    adjustmentTargetQty: 75,
+    dateKey: '2026-12-22',
+    nowMs: 4100,
+    idGen: nextId,
+  );
+  _expectEqual(adj.updatedSourceVariant.quantity, 75.0, 'adj.qty');
+  _expectEqual(adj.movements.single.signedDelta, -25.0, 'adj.signedDelta');
+  _expectEqual(adj.movements.single.quantity, 25.0, 'adj.absQty');
+
+  // PartyKhataCalculator & zero-rate linkedPartyEntry
+  const worker = PartyProfile(
+    partyId: 'p1',
+    storeId: 's1',
+    name: 'Ramesh',
+    role: PartyRole.worker,
+  );
+  final zeroRateIssue = StockCalculator.applyMovement(
+    sourceItem: srcItem,
+    sourceVariant: srcVar,
+    type: MovementType.outIssue,
+    quantity: 4,
+    party: worker,
+    ratePerUnit: 0,
+    dateKey: '2026-12-22',
+    nowMs: 5000,
+    idGen: nextId,
+  );
+  _expectTrue(
+    zeroRateIssue.linkedPartyEntry != null,
+    'zeroRateIssue.linkedPartyEntry',
+  );
+  _expectEqual(
+    zeroRateIssue.linkedPartyEntry?.entryType,
+    PartyEntryType.materialIssued,
+    'zeroRateIssue.entryType',
+  );
+  _expectEqual(
+    zeroRateIssue.linkedPartyEntry?.amount,
+    0.0,
+    'zeroRateIssue.amt',
+  );
+
+  final summary = PartyKhataCalculator.summarizeParty(
+    party: worker,
+    entries: const <PartyEntry>[
+      PartyEntry(
+        entryId: 'e1',
+        storeId: 's1',
+        partyId: 'p1',
+        itemId: 'i1',
+        variantId: 'v1',
+        entryType: PartyEntryType.materialIssued,
+        itemSummary: 'GI Pipe',
+        sizeLabelSnapshot: '1/2"',
+        quantity: 5,
+        unit: 'pcs',
+        amount: 0,
+        dateKey: '2026-12-22',
+      ),
+      PartyEntry(
+        entryId: 'e2',
+        storeId: 's1',
+        partyId: 'p1',
+        itemId: 'i1',
+        variantId: 'v1',
+        entryType: PartyEntryType.materialReturned,
+        itemSummary: 'GI Pipe',
+        sizeLabelSnapshot: '1/2"',
+        quantity: 2,
+        unit: 'pcs',
+        amount: 0,
+        dateKey: '2026-12-22',
+      ),
+      PartyEntry(
+        entryId: 'e3',
+        storeId: 's1',
+        partyId: 'p1',
+        entryType: PartyEntryType.cashPaid,
+        amount: 500,
+        dateKey: '2026-12-22',
+      ),
+      PartyEntry(
+        entryId: 'e4',
+        storeId: 's1',
+        partyId: 'p1',
+        entryType: PartyEntryType.cashReceived,
+        amount: 200,
+        dateKey: '2026-12-22',
+      ),
+      PartyEntry(
+        entryId: 'e5',
+        storeId: 's1',
+        partyId: 'p1',
+        entryType: PartyEntryType.purchaseIn,
+        itemSummary: 'Valve',
+        quantity: 1,
+        unit: 'pcs',
+        amount: 100,
+        dateKey: '2026-12-22',
+      ),
+    ],
+  );
+  _expectEqual(
+    summary.unreturnedMaterials.single.pendingQty,
+    3.0,
+    'summary.pendingQty',
+  );
+  _expectEqual(summary.netRupees, 200.0, 'summary.netRupees');
+
+  print('ALL PURE DART CHECKS PASSED (Task 1 + Task 2 + Task 3)');
 }
