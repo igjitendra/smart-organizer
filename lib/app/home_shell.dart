@@ -6,6 +6,7 @@ import 'package:smart_organizer/app/floating_nav_bar.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
+import 'package:smart_organizer/features/khata_reorder/pages/tools_organizer_page.dart';
 import 'package:smart_organizer/features/locations_sync/pages/locations_sync_page.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/store_qr_scanner_sheet.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
@@ -108,11 +109,7 @@ class _HomeShellState extends State<HomeShell>
                         onScanQr: () => StoreQrScannerSheet.show(context),
                       ),
                       const LocationsSyncPage(),
-                      _TabPlaceholder(
-                        title: strings.tabKhata,
-                        subtitle: strings.khataSubtitle,
-                        icon: LucideIcons.walletCards,
-                      ),
+                      ToolsOrganizerPage(tabNotifier: _toolsSubTabNotifier),
                       _TabPlaceholder(
                         title: strings.tabReports,
                         subtitle: strings.reportsSubtitle,
