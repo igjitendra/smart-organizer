@@ -3,15 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/floating_nav_bar.dart';
-import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
-import 'package:smart_organizer/core/widgets/express_card.dart';
 import 'package:smart_organizer/features/khata_reorder/pages/tools_organizer_page.dart';
 import 'package:smart_organizer/features/locations_sync/pages/locations_sync_page.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/store_qr_scanner_sheet.dart';
+import 'package:smart_organizer/features/reports_settings/pages/reports_settings_page.dart';
+import 'package:smart_organizer/features/reports_settings/pages/settings_page.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/stock/pages/stock_home_page.dart';
-import 'package:smart_organizer/features/stock/state/store_controller.dart';
 
 /// Main 4-tab application shell hosting the spring-animated [FloatingNavBar].
 class HomeShell extends StatefulWidget {
@@ -68,8 +67,7 @@ class _HomeShellState extends State<HomeShell>
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsController>();
-    final strings = settings.strings;
+    final strings = context.watch<SettingsController>().strings;
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
 
     return PopScope(
@@ -107,14 +105,16 @@ class _HomeShellState extends State<HomeShell>
                     children: <Widget>[
                       StockHomePage(
                         onScanQr: () => StoreQrScannerSheet.show(context),
+                        onOpenSettings: () => SettingsPage.open(context),
                       ),
-                      const LocationsSyncPage(),
-                      ToolsOrganizerPage(tabNotifier: _toolsSubTabNotifier),
-                      _TabPlaceholder(
-                        title: strings.tabReports,
-                        subtitle: strings.reportsSubtitle,
-                        icon: LucideIcons.chartColumn,
+                      LocationsSyncPage(
+                        onOpenSettings: () => SettingsPage.open(context),
                       ),
+                      ToolsOrganizerPage(
+                        tabNotifier: _toolsSubTabNotifier,
+                        onOpenSettings: () => SettingsPage.open(context),
+                      ),
+                      const ReportsSettingsPage(),
                     ],
                   ),
                 ),
@@ -153,76 +153,6 @@ class _HomeShellState extends State<HomeShell>
           ),
         ),
       ),
-    );
-  }
-}
-
-class _TabPlaceholder extends StatelessWidget {
-  const _TabPlaceholder({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final storeCtrl = context.watch<StoreController>();
-    final tokens = context.tokens;
-    final scheme = context.colors;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-      children: <Widget>[
-        ExpressCard(
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: scheme.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12.5, color: tokens.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        for (final s in storeCtrl.activeStores)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: ExpressCard(
-              child: Text(
-                '${s.name} (${s.code})',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
