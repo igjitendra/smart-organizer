@@ -6,7 +6,10 @@ import 'package:smart_organizer/app/floating_nav_bar.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
+import 'package:smart_organizer/features/locations_sync/pages/locations_sync_page.dart';
+import 'package:smart_organizer/features/locations_sync/widgets/store_qr_scanner_sheet.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
+import 'package:smart_organizer/features/stock/pages/stock_home_page.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 
 /// Main 4-tab application shell hosting the spring-animated [FloatingNavBar].
@@ -101,18 +104,10 @@ class _HomeShellState extends State<HomeShell>
                   child: IndexedStack(
                     index: _index,
                     children: <Widget>[
-                      _TabPlaceholder(
-                        title: strings.tabStock,
-                        subtitle: settings.companyName.isNotEmpty
-                            ? settings.companyName
-                            : strings.appTitle,
-                        icon: LucideIcons.boxes,
+                      StockHomePage(
+                        onScanQr: () => StoreQrScannerSheet.show(context),
                       ),
-                      _TabPlaceholder(
-                        title: strings.tabLocations,
-                        subtitle: strings.locationsSubtitle,
-                        icon: LucideIcons.warehouse,
-                      ),
+                      const LocationsSyncPage(),
                       _TabPlaceholder(
                         title: strings.tabKhata,
                         subtitle: strings.khataSubtitle,
