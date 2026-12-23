@@ -423,7 +423,7 @@ void main() {
       );
 
       final targetField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Target Quantity'),
+        find.widgetWithText(TextField, settings.strings.targetQtyLabel),
       );
       expect(targetField.controller?.text, '0');
 
@@ -442,7 +442,10 @@ void main() {
       await tester.tap(find.text('Unassigned').last);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.widgetWithText(TextField, 'Quantity'), '3');
+      await tester.enterText(
+        find.widgetWithText(TextField, settings.strings.quantityLabel),
+        '3',
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
 

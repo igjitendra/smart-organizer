@@ -61,34 +61,38 @@ void main() {
     (tester) async {
       var secondaryTapped = false;
       var primaryTapped = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(AppPalette.emerald),
-          home: Scaffold(
-            body: ExpressSheetScaffold(
-              title: 'Busy Sheet',
-              primaryLabel: 'Apply',
-              primaryBusy: true,
-              onPrimaryPressed: () => primaryTapped = true,
-              secondaryLabel: 'Clear',
-              onSecondaryPressed: () => secondaryTapped = true,
-              child: const ExpressExpandableSection(
-                title: 'Expanded Section',
-                initiallyExpanded: true,
-                child: Text('Visible Immediately'),
-              ),
+
+      Widget buildSheet({required bool busy}) => MaterialApp(
+        theme: AppTheme.light(AppPalette.emerald),
+        home: Scaffold(
+          body: ExpressSheetScaffold(
+            title: 'Busy Sheet',
+            primaryLabel: 'Apply',
+            primaryBusy: busy,
+            onPrimaryPressed: () => primaryTapped = true,
+            secondaryLabel: 'Clear',
+            onSecondaryPressed: () => secondaryTapped = true,
+            child: const ExpressExpandableSection(
+              title: 'Expanded Section',
+              initiallyExpanded: true,
+              child: Text('Visible Immediately'),
             ),
           ),
         ),
       );
 
+      await tester.pumpWidget(buildSheet(busy: false));
       expect(find.text('Visible Immediately'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.tap(find.text('Apply'));
-      expect(primaryTapped, isFalse);
-
       await tester.tap(find.text('Clear'));
       expect(secondaryTapped, isTrue);
+
+      secondaryTapped = false;
+      await tester.pumpWidget(buildSheet(busy: true));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Apply'));
+      await tester.tap(find.text('Clear'));
+      expect(primaryTapped, isFalse);
+      expect(secondaryTapped, isFalse);
     },
   );
 }

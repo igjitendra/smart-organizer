@@ -180,23 +180,31 @@ class _BalancePreviewPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: tokens.muted,
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: tokens.muted,
+              ),
             ),
           ),
-          const Spacer(),
-          Text(
-            '${AppFormatters.formatNumber(before)} -> ${AppFormatters.formatNumber(after)} $unitLabel',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w900,
-              color: after < 0 ? tokens.outOfStock : scheme.primary,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              '${AppFormatters.formatNumber(before)} -> ${AppFormatters.formatNumber(after)} $unitLabel',
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: after < 0 ? tokens.outOfStock : scheme.primary,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
