@@ -9,3 +9,4 @@
 -dontwarn javax.xml.stream.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.codehaus.**
+-dontwarn com.google.android.play.core.**
