@@ -108,6 +108,7 @@ Replaces the current flat wall of chips with an organized **Location Workspace**
      - **Rack** (filtered to selected Store, plus `All Racks` / `Unassigned` + quick `+` inline Rack creation button!)
      - **Shelf / Bin** (filtered to selected Rack, plus quick `+` inline Bin creation button!)
    - Displays selected breadcrumb pill: e.g. `MAIN › Rack A › RA-S1` (or `Unassigned`).
+   - When a Store has no Racks yet (or `"No Rack"` is selected), allows picking unassigned/direct bins or creating a Rack / Bin inline on the spot (`+ Rack`, `+ Bin`) without leaving the form.
 2. **Lean `AddEditItemSheet` (`BottomSheet` with Sticky Footer):**
    - Fixed footer layout (`ConstrainedBox(maxHeight: 0.90 * h)` -> `Column([Expanded(SingleChildScrollView(...)), StickySaveBar])`) so **`Save` is always docked above the bottom inset and never buried offscreen**.
    - **Essential Top Fields (Always Open):**
@@ -123,7 +124,7 @@ Replaces the current flat wall of chips with an organized **Location Workspace**
 
 ### 4.5 Complete Settings ON/OFF & Customization Synchronization
 - **`SettingsPage` Section Structure (matching `Lebar` clean `ExpressGroup` style):**
-  1. `Business & Storage Places` (Company/Shop profile + Active Godowns/Locations + Setup Guide / Re-run Onboarding)
+  1. `Business & Storage Places` (Company/Shop profile + Active Godowns/Locations + **Read-Only Hierarchy & Workflow Guide** modal — architect call: keeps `OnboardingPage` strictly first-run and avoids destructive re-run state clashes since all profile/store/category/unit edits already live natively in Settings)
   2. `Feature Modules (ON / OFF)` (9 module switches immediately controlling `FloatingNavBar` tabs, page sections, cards, and forms)
   3. `Stock Workflow & Defaults` (3 behavior switches: `requirePartyOnOut`, `autoAddLowStockReorder`, `compactView` + Currency, Default Unit/Dimension/Alert, Quick Qty Presets, Categories Manager, Reset Feature Defaults)
   4. `Appearance, Security & Backup` (Language `EN / हिंदी`, Theme `System / Light / Dark`, 5 Accent Colors, App Lock, Export `.zip`, Restore `.zip`)
