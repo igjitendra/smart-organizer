@@ -79,7 +79,7 @@ class MaterialItemCard extends StatelessWidget {
     final isAllLocations =
         store.resolveActiveScopeId(settings.activeStoreId) ==
         StoreController.allLocationsId;
-    final totalQty = store.totalQuantityForItem(item.itemId);
+    final totalQty = variants.fold<double>(0.0, (sum, v) => sum + v.quantity);
     final totalValue = variants.fold<double>(
       0,
       (sum, v) => sum + (v.quantity * v.unitRate),
@@ -227,8 +227,7 @@ class MaterialItemCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
-                      color:
-                          settings.enableReorderChecklist && totalQty <= 0.0001
+                      color: totalQty <= 0.0001
                           ? tokens.outOfStock
                           : scheme.onSurface,
                       fontFeatures: const <FontFeature>[
@@ -384,7 +383,7 @@ class _VariantPill extends StatelessWidget {
             .contains(MaterialItemCard._normalizeDimText(dims));
 
     final Color tint;
-    if (settings.enableReorderChecklist && variant.isOutOfStock) {
+    if (variant.isOutOfStock) {
       tint = tokens.outOfStock;
     } else if (settings.enableReorderChecklist && variant.isLowStock) {
       tint = tokens.lowStock;

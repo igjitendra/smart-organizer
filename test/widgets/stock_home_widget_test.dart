@@ -4,6 +4,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_theme.dart';
+import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
 import 'package:smart_organizer/features/khata_reorder/state/khata_reorder_controller.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
@@ -26,13 +27,73 @@ void main() {
     await Hive.close();
   });
 
+  Future<void> pumpStockHome(
+    WidgetTester tester,
+    SettingsController settings,
+    KhataReorderController khata,
+    StoreController storeCtrl, {
+    VoidCallback? onScanQr,
+    VoidCallback? onOpenSettings,
+  }) async {
+    tester.view.physicalSize = const Size(1080, 2800);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: <ChangeNotifierProvider<ChangeNotifier>>[
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<KhataReorderController>.value(value: khata),
+          ChangeNotifierProvider<StoreController>.value(value: storeCtrl),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(settings.accentColor),
+          home: Scaffold(
+            body: SafeArea(
+              child: StockHomePage(
+                onScanQr: onScanQr,
+                onOpenSettings: onOpenSettings,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSheetText(WidgetTester tester, String label) async {
+    final target = find.descendant(
+      of: find.byType(StockFilterSheet),
+      matching: find.text(label),
+    );
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openFilters(WidgetTester tester) async {
+    await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> applyFitQuery(WidgetTester tester) async {
+    await openFilters(tester);
+    final fitHeader = find.text('Dimension Fit Finder (L x W x T)');
+    await tester.ensureVisible(fitHeader);
+    await tester.tap(fitHeader);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Min Length'), '64');
+    await tester.enterText(find.widgetWithText(TextField, 'Min Width'), '20');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Min Thickness'),
+      '15',
+    );
+    await tapSheetText(tester, 'Apply');
+  }
+
   testWidgets(
     'StockHomePage KPI filtering, StockFilterSheet stage & fit-finder, search, and live Settings toggles',
     (tester) async {
-      tester.view.physicalSize = const Size(1080, 2800);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.reset);
-
       final settings = SettingsController()..load();
       await settings.setDefaultDimensionUnit(DimensionUnit.mm);
       final khata = KhataReorderController()..load();
@@ -129,24 +190,14 @@ void main() {
         activeStoreId: st.storeId,
       );
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: <ChangeNotifierProvider<ChangeNotifier>>[
-            ChangeNotifierProvider<SettingsController>.value(value: settings),
-            ChangeNotifierProvider<KhataReorderController>.value(value: khata),
-            ChangeNotifierProvider<StoreController>.value(value: storeCtrl),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light(settings.accentColor),
-            home: Scaffold(
-              body: SafeArea(
-                child: StockHomePage(onScanQr: () {}, onOpenSettings: () {}),
-              ),
-            ),
-          ),
-        ),
+      await pumpStockHome(
+        tester,
+        settings,
+        khata,
+        storeCtrl,
+        onScanQr: () {},
+        onOpenSettings: () {},
       );
-      await tester.pumpAndSettle();
 
       // Clean Lebar layout: summary, quick actions, search bar, zero home ChoiceChips
       expect(find.byType(StockSummaryCard), findsOneWidget);
@@ -186,61 +237,20 @@ void main() {
       expect(find.byType(MaterialItemCard), findsNWidgets(4));
 
       // Filter by Material Stage -> Offcut inside StockFilterSheet
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
-      await tester.pumpAndSettle();
-      final offcutChip = find.descendant(
-        of: find.byType(StockFilterSheet),
-        matching: find.text('Offcut'),
-      );
-      await tester.ensureVisible(offcutChip);
-      await tester.tap(offcutChip);
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(StockFilterSheet),
-          matching: find.text('Apply'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openFilters(tester);
+      await tapSheetText(tester, 'Offcut');
+      await tapSheetText(tester, 'Apply');
       expect(find.text('EN-31 Cut Remnant'), findsOneWidget);
       expect(find.text('EN-31 Full Plate'), findsNothing);
       expect(find.text('GI Pipe'), findsNothing);
 
       // Clear All inside StockFilterSheet restores all items
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(StockFilterSheet),
-          matching: find.text('Clear All'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openFilters(tester);
+      await tapSheetText(tester, 'Clear All');
       expect(find.byType(MaterialItemCard), findsNWidgets(4));
 
       // Fit-Finder 64 x 20 x 15 mm ranks Offcut above Full Plate
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
-      await tester.pumpAndSettle();
-      final fitFinderHeader = find.text('Dimension Fit Finder (L x W x T)');
-      await tester.ensureVisible(fitFinderHeader);
-      await tester.tap(fitFinderHeader);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Min Length'),
-        '64',
-      );
-      await tester.enterText(find.widgetWithText(TextField, 'Min Width'), '20');
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Min Thickness'),
-        '15',
-      );
-      await tester.tap(
-        find.descendant(
-          of: find.byType(StockFilterSheet),
-          matching: find.text('Apply'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await applyFitQuery(tester);
       expect(find.text('EN-31 Cut Remnant'), findsOneWidget);
       expect(find.text('EN-31 Full Plate'), findsOneWidget);
       expect(find.text('GI Pipe'), findsNothing);
@@ -307,16 +317,9 @@ void main() {
       await settings.setFeatureFlag('enableOffcutTracking', false);
       await tester.pumpAndSettle();
       expect(find.text('OFFCUT'), findsNothing);
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
-      await tester.pumpAndSettle();
+      await openFilters(tester);
       expect(find.text('Material Stage'), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(StockFilterSheet),
-          matching: find.text('Apply'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await tapSheetText(tester, 'Apply');
 
       await settings.setFeatureFlag('compactView', true);
       await tester.pumpAndSettle();
@@ -382,4 +385,137 @@ void main() {
 
     expect(storeCtrl.variantById(pipe.variant.variantId)?.quantity, 15);
   });
+
+  testWidgets(
+    'MaterialItemCard scopes qty/value to filtered variants, localizes Fit badge, and keeps out-of-stock tint',
+    (tester) async {
+      final settings = SettingsController()..load();
+      await settings.setDefaultDimensionUnit(DimensionUnit.mm);
+      final khata = KhataReorderController()..load();
+      final storeCtrl = StoreController(
+        khataController: khata,
+        settingsController: settings,
+      )..load();
+
+      final st = await storeCtrl.createStore(name: 'Main Godown', code: 'MAIN');
+      final parent = await storeCtrl.saveNewItemWithVariant(
+        storeId: st.storeId,
+        name: 'MS Flat Stock',
+        categoryId: 'general',
+        variantLabel: 'Full Bar',
+        length: 1000,
+        width: 100,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        initialQty: 4,
+        unit: StockUnit.pcs,
+        unitRate: 500,
+      );
+      final offcutVar = await storeCtrl.addVariantToItem(
+        itemId: parent.item.itemId,
+        label: 'Offcut Bar',
+        length: 150,
+        width: 80,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        initialQty: 2,
+        unit: StockUnit.pcs,
+        unitRate: 150,
+      );
+      await storeCtrl.updateVariantMetadata(
+        offcutVar.variant.copyWith(stage: MaterialStage.offcut),
+      );
+      await storeCtrl.saveNewItemWithVariant(
+        storeId: st.storeId,
+        name: 'Zero Rod',
+        categoryId: 'general',
+        variantLabel: '8mm',
+        initialQty: 0,
+        unit: StockUnit.pcs,
+      );
+      await settings.completeOnboarding(
+        businessType: BusinessType.company,
+        businessName: 'Bharat Co',
+        activeStoreId: st.storeId,
+      );
+
+      await pumpStockHome(tester, settings, khata, storeCtrl);
+
+      // Unfiltered parent shows combined qty (6 pcs) and combined value (₹2,300)
+      final parentCard = find.ancestor(
+        of: find.text('MS Flat Stock'),
+        matching: find.byType(MaterialItemCard),
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('6 pcs')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('₹2,300')),
+        findsOneWidget,
+      );
+
+      // Zero-stock card keeps outOfStock tint even when enableReorderChecklist is OFF
+      await settings.setFeatureFlag('enableReorderChecklist', false);
+      await tester.pumpAndSettle();
+      final zeroCard = find.ancestor(
+        of: find.text('Zero Rod'),
+        matching: find.byType(MaterialItemCard),
+      );
+      final expectedOutColor = Theme.of(tester.element(zeroCard))
+          .extension<AppTokens>()!
+          .outOfStock;
+      final zeroQtyTexts = tester
+          .widgetList<Text>(
+            find.descendant(of: zeroCard, matching: find.text('0 pcs')),
+          )
+          .toList(growable: false);
+      expect(zeroQtyTexts.length, 2);
+      for (final textWidget in zeroQtyTexts) {
+        expect(textWidget.style?.color, expectedOutColor);
+      }
+      expect(
+        find.descendant(of: zeroCard, matching: find.text('OUT')),
+        findsNothing,
+      );
+
+      // Filter by Offcut: parent card qty/value reflect only the 2-pc offcut (₹300)
+      await openFilters(tester);
+      await tapSheetText(tester, 'Offcut');
+      await tapSheetText(tester, 'Apply');
+      expect(
+        find.descendant(of: parentCard, matching: find.text('2 pcs')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('6 pcs')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('₹300')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('₹2,300')),
+        findsNothing,
+      );
+
+      // Fit-Finder badge localizes cleanly between English and Hindi
+      await applyFitQuery(tester);
+      expect(find.text('Fit >= 64 x 20 x 15 mm'), findsOneWidget);
+      expect(
+        find.descendant(of: parentCard, matching: find.text('2 pcs')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(of: parentCard, matching: find.text('₹300')),
+        findsOneWidget,
+      );
+
+      await settings.setLanguage('hi');
+      await tester.pumpAndSettle();
+      expect(find.text('फिट >= 64 x 20 x 15 mm'), findsOneWidget);
+      expect(find.text('Fit >= 64 x 20 x 15 mm'), findsNothing);
+    },
+  );
 }

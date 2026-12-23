@@ -493,6 +493,7 @@ class AppStrings {
   String get reqLengthLabel => hindi ? 'ज़रूरी लम्बाई' : 'Min Length';
   String get reqWidthLabel => hindi ? 'ज़रूरी चौड़ाई' : 'Min Width';
   String get reqThicknessLabel => hindi ? 'ज़रूरी मोटाई' : 'Min Thickness';
+  String fitFilterBadge(String dims) => hindi ? 'फिट >= $dims' : 'Fit >= $dims';
   String get featOffcutTracking =>
       hindi ? 'बचे कट पीस (Offcut) ट्रैकिंग' : 'Leftover Offcut Tracking';
   String get featOffcutTrackingDesc => hindi

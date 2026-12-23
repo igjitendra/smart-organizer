@@ -92,7 +92,7 @@ applyStockFilters({
     if (effectiveStatus == StockFilterStatus.withPhotos) s.filterPhotos,
     if (effectiveStage != null) s.stageLabel(effectiveStage),
     if (cat != null) s.categoryName(cat),
-    if (dims.isNotEmpty) 'Fit >= $dims',
+    if (dims.isNotEmpty) s.fitFilterBadge(dims),
   ];
 
   final searched = storeCtrl.searchItems(activeStoreId: scopeId, query: query);
