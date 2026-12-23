@@ -40,7 +40,7 @@
 - Produces:
   - `ExpressSheetScaffold({Key? key, required String title, String? subtitle, Widget? trailing, required Widget child, required String primaryLabel, VoidCallback? onPrimaryPressed, IconData primaryIcon = LucideIcons.check, bool primaryBusy = false, String? secondaryLabel, VoidCallback? onSecondaryPressed, String? errorText})`
   - `ExpressExpandableSection({Key? key, required String title, String? summary, required Widget child, bool initiallyExpanded = false, IconData? icon})`
-  - `AppStrings` getters: `storesAndSyncTab`, `moreSpecsLabel`, `optionalDetailsLabel`, `filtersTitle`, `clearAllLabel`, `applyBtn`, `createRackInlineBtn`, `createBinInlineBtn`, `addItemInThisBinBtn`, `autoReorderAddedMsg`, `tapStoreToExploreHint`, `viewSetupGuideTitle`, `viewSetupGuideSubtitle`, `setupGuideTitle`, `setupGuideHierarchyTitle`, `setupGuideHierarchyDesc`, `setupGuideFlowTitle`, `setupGuideFlowDesc`, `setupGuideControlsTitle`, `setupGuideControlsDesc`, `setupGuideGotItBtn`, `racksCountLabel(int)`, `binsCountLabel(int)`, `itemsCountLabel(int)`.
+  - `AppStrings` getters: `storesAndSyncTab`, `moreSpecsLabel`, `optionalDetailsLabel`, `filtersTitle`, `clearAllLabel`, `applyBtn`, `createRackInlineBtn`, `createBinInlineBtn`, `addItemInThisBinBtn`, `autoReorderAddedMsg`, `tapStoreToExploreHint`, `viewSetupGuideTitle`, `viewSetupGuideSubtitle`, `setupGuideTitle`, `setupGuideHierarchyTitle`, `setupGuideHierarchyDesc`, `setupGuideFlowTitle`, `setupGuideFlowDesc`, `setupGuideControlsTitle`, `setupGuideControlsDesc`, `setupGuideGotItBtn`, `racksCountLabel(int)`, `binsCountLabel(int)`, `itemsCountLabel(int)`, `stageSectionLabel`, `stageLabel(MaterialStage)`, `drawingRefLabel`, `saveLeftoverOffcutLabel`, `leftoverOffcutSavedMsg`, `fitFinderTitle`, `fitFinderSubtitle`, `reqLengthLabel`, `reqWidthLabel`, `reqThicknessLabel`, `featOffcutTracking`, `featOffcutTrackingDesc`, `featFitFinder`, `featFitFinderDesc`, `featDrawingRef`, `featDrawingRefDesc`, `workshopPresetBtn`, `generalPresetBtn`.
 
 - [ ] **Step 1: Write failing widget test for `ExpressSheetScaffold` and `ExpressExpandableSection`**
 
@@ -126,7 +126,7 @@ Write `lib/core/widgets/express_expandable_section.dart` (~90 lines):
 - [ ] **Step 4: Add new bilingual getters to `lib/core/i18n/app_strings.dart`**
 
 Add after line 426 in `lib/core/i18n/app_strings.dart` (verified non-duplicate with existing getters):
-- `storesAndSyncTab`, `moreSpecsLabel`, `optionalDetailsLabel`, `filtersTitle`, `clearAllLabel`, `applyBtn`, `createRackInlineBtn`, `createBinInlineBtn`, `addItemInThisBinBtn`, `autoReorderAddedMsg`, `tapStoreToExploreHint`, `viewSetupGuideTitle`, `viewSetupGuideSubtitle`, `setupGuideTitle`, `setupGuideHierarchyTitle`, `setupGuideHierarchyDesc`, `setupGuideFlowTitle`, `setupGuideFlowDesc`, `setupGuideControlsTitle`, `setupGuideControlsDesc`, `setupGuideGotItBtn`, `racksCountLabel(int count)`, `binsCountLabel(int count)`, `itemsCountLabel(int count)`.
+- `storesAndSyncTab`, `moreSpecsLabel`, `optionalDetailsLabel`, `filtersTitle`, `clearAllLabel`, `applyBtn`, `createRackInlineBtn`, `createBinInlineBtn`, `addItemInThisBinBtn`, `autoReorderAddedMsg`, `tapStoreToExploreHint`, `viewSetupGuideTitle`, `viewSetupGuideSubtitle`, `setupGuideTitle`, `setupGuideHierarchyTitle`, `setupGuideHierarchyDesc`, `setupGuideFlowTitle`, `setupGuideFlowDesc`, `setupGuideControlsTitle`, `setupGuideControlsDesc`, `setupGuideGotItBtn`, `racksCountLabel(int count)`, `binsCountLabel(int count)`, `itemsCountLabel(int count)`, `stageSectionLabel`, `stageLabel(MaterialStage stage)`, `drawingRefLabel`, `saveLeftoverOffcutLabel`, `leftoverOffcutSavedMsg`, `fitFinderTitle`, `fitFinderSubtitle`, `reqLengthLabel`, `reqWidthLabel`, `reqThicknessLabel`, `featOffcutTracking`, `featOffcutTrackingDesc`, `featFitFinder`, `featFitFinderDesc`, `featDrawingRef`, `featDrawingRefDesc`, `workshopPresetBtn`, `generalPresetBtn`.
 
 - [ ] **Step 5: Verify formatting & analysis**
 
@@ -138,6 +138,69 @@ Expected: `No issues found!` across repo (including `test/widgets/express_sheet_
 ```bash
 git add -- lib/core/widgets/express_sheet_scaffold.dart lib/core/widgets/express_expandable_section.dart lib/core/i18n/app_strings.dart test/widgets/express_sheet_widgets_test.dart
 git commit -m "feat: add ExpressSheetScaffold, ExpressExpandableSection, and reorganization strings"
+```
+
+---
+
+### Task 1B: Workshop Offcut Model, `StockFitCalculator`, Search Upgrade & Workshop `SettingsController` Flags
+
+**Files:**
+- Modify: `lib/features/stock/data/size_variant.dart`
+- Create: `lib/core/calc/stock_fit_calculator.dart`
+- Modify: `lib/features/reports_settings/state/settings_controller.dart`
+- Modify: `lib/features/stock/state/store_controller.dart`
+- Create: `test/core/stock_fit_calculator_test.dart`
+- Modify: `test/core/models_serialization_test.dart`
+- Modify: `test/core/controllers_store_test.dart`
+
+**Interfaces:**
+- Consumes: `SizeVariant`, `MaterialItem`, `StockUnit`, `DimensionUnit`, `MovementInput`, `StoreController`, `SettingsController`, `LocalStore`, `StockCalculator`.
+- Produces:
+  - `enum MaterialStage { fullRaw, offcut, inProcess, finished }` (with `fromName`).
+  - `SizeVariant` defaulted fields `MaterialStage stage = MaterialStage.fullRaw`, `String drawingRef = ''`, `String sourceVariantId = ''`.
+  - `OffcutDraft({required String destinationBinId, String destinationStoreId = '', double? length, double? width, double? thickness, required DimensionUnit dimensionUnit, double quantity = 1.0, StockUnit unit = StockUnit.pcs, String customUnitLabel = '', String label = '', String note = '', List<String> photoPaths = const <String>[]})` + optional `OffcutDraft? leftoverOffcut` field on `MovementInput` and `bool queuedAutoReorder` / `SizeVariant? createdOffcutVariant` on controller movement result (wait: keep `StockCalculator`'s `MovementOutcome` intact or add a thin wrapper `StoreMovementResult({required MovementOutcome outcome, required bool queuedAutoReorder, SizeVariant? createdOffcutVariant})` returned ONLY by `StoreController.recordMovement` or check existing return type of `StoreController.recordMovement`!).
+  - Pure-Dart `StockFitCalculator`: `toMillimeters(double? value, DimensionUnit unit)`, `fitsRequiredCut({required SizeVariant variant, double? reqLength, double? reqWidth, double? reqThickness, DimensionUnit reqDimUnit = DimensionUnit.mm})`, `findFittingVariants(...)`, `matchesSearchQuery(...)`.
+  - `SettingsController` flags `enableOffcutTracking`, `enableDimensionFitSearch`, `enableDrawingRefField` + `applyShopPreset({required bool workshopMode})`.
+
+- [ ] **Step 1: Inspect `StoreController.recordMovement` signature & callers across `lib/` & `test/`**
+
+Before altering `recordMovement`'s return value or keeping it `MovementOutcome`, check every caller of `recordMovement` via `grep -rn "recordMovement(" lib/ test/ tool/` so zero callers break cleanly. If callers expect `MovementOutcome`, extend `MovementOutcome` with defaulted optional `final bool queuedAutoReorder; final SizeVariant? createdOffcutVariant;` (`this.queuedAutoReorder = false, this.createdOffcutVariant`) — 100% backward compatible across every test!
+
+- [ ] **Step 2: Write failing tests (`test/core/stock_fit_calculator_test.dart`, `models_serialization_test.dart`, `controllers_store_test.dart`)**
+
+1. `test/core/stock_fit_calculator_test.dart`:
+   - `120 × 80 × 20 mm` offcut fits required cut `64 × 20 × 15 mm` (even rotated), whereas `50 × 80 × 20 mm` does NOT fit `64 × 20 × 15 mm`.
+   - Cross-unit conversion: `1 × 4 × 8 inch` (`25.4 × 101.6 × 203.2 mm`) fits `64 × 20 × 15 mm`!
+   - Ranking priority: `MaterialStage.offcut` (`120 × 80 × 20 mm`) ranks ahead of larger `MaterialStage.offcut` (`300 × 200 × 20 mm`), and both rank ahead of `MaterialStage.fullRaw` (`1000 × 500 × 20 mm`)!
+   - Zero-quantity offcut (`quantity == 0`) is excluded.
+   - Multi-token normalized search: query `'64 20 en31'` matches `EN-31 Block` with dimensions `64 × 20 × 15 mm`; query `'JT-2026-208'` matches variant with `drawingRef: 'JT-2026-208-04-1001'`.
+2. `test/core/models_serialization_test.dart`:
+   - Roundtrip `SizeVariant` with `stage: MaterialStage.offcut`, `drawingRef: 'JT-2026-208'`, `sourceVariantId: 'v-parent'`, verifying `fullRaw` keeps identical `specSignature` while `offcut` produces a distinct `specSignature`.
+3. `test/core/controllers_store_test.dart`:
+   - Record `MovementType.outIssue` with `OffcutDraft` saving a leftover `450 × 200 × 20 mm` into `binOffcut.binId`: verify parent plate quantity decremented AND new child `SizeVariant(stage: MaterialStage.offcut, sourceVariantId: parent.variantId, binId: binOffcut.binId, drawingRef: 'JT-2026-208')` persisted in `StoreController`!
+   - Test `SettingsController.applyShopPreset(workshopMode: true)` vs `false`.
+
+- [ ] **Step 3: Implement `MaterialStage` & defaulted fields on `lib/features/stock/data/size_variant.dart`**
+
+Add `enum MaterialStage { fullRaw, offcut, inProcess, finished }` (with safe `fromName`). Add `stage`, `drawingRef`, `sourceVariantId` to `SizeVariant`, `copyWith`, `toMap`, `fromMap`, and update `specSignature` ONLY when `stage != MaterialStage.fullRaw` (`'${stage.name == 'fullRaw' ? '' : '|${stage.name}'}'`) so all existing `fullRaw` signatures remain identical.
+
+- [ ] **Step 4: Implement `lib/core/calc/stock_fit_calculator.dart` & integrate search/offcut into `StockCalculator`/`StoreController`/`SettingsController`**
+
+1. Create `lib/core/calc/stock_fit_calculator.dart` (~170 lines, pure Dart only — zero Flutter imports!).
+2. Extend `MovementOutcome` in `lib/core/calc/stock_calculator.dart` with defaulted `final bool queuedAutoReorder; final SizeVariant? createdOffcutVariant;` (`= false`, `null`).
+3. Extend `SettingsController` with `enableOffcutTracking` (`true`), `enableDimensionFitSearch` (`true`), `enableDrawingRefField` (`true`), `resetFeatureDefaults()`, and `applyShopPreset({required bool workshopMode})` (`workshopMode: true` sets `defaultDimensionUnit = DimensionUnit.mm`, enables Offcut/FitFinder/DrawingRef/Locations/Sizes/PhotoProofs; `workshopMode: false` simplifies by turning OFF DrawingRef/DimensionFitSearch/OffcutTracking cleanly while keeping core Store/QR/Khata/Reorder ON!).
+4. Update `StoreController`: add `OffcutDraft` + optional `OffcutDraft? leftoverOffcut` on `MovementInput`, integrate `StockFitCalculator.matchesSearchQuery` in `searchItems` / `_matchesChildVariantOrLocation`, create & persist child offcut variant + opening movement + `queuedAutoReorder` inside `recordMovement`, and reload cleanly.
+
+- [ ] **Step 5: Run analyzer & pure-Dart verifier**
+
+Run: `dart format lib/features/stock/data/size_variant.dart lib/core/calc/stock_fit_calculator.dart lib/core/calc/stock_calculator.dart lib/features/reports_settings/state/settings_controller.dart lib/features/stock/state/store_controller.dart test/core/stock_fit_calculator_test.dart test/core/models_serialization_test.dart test/core/controllers_store_test.dart && dart analyze && dart run tool/verify_pure_dart.dart`
+Expected: `No issues found!` and `verify_pure_dart.dart` exits `0`.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add -- lib/features/stock/data/size_variant.dart lib/core/calc/stock_fit_calculator.dart lib/core/calc/stock_calculator.dart lib/features/reports_settings/state/settings_controller.dart lib/features/stock/state/store_controller.dart test/core/stock_fit_calculator_test.dart test/core/models_serialization_test.dart test/core/controllers_store_test.dart
+git commit -m "feat: add MaterialStage, LxWxT StockFitCalculator, offcut tracking, and workshop presets"
 ```
 
 ---
@@ -366,38 +429,43 @@ git commit -m "feat: reorganize LocationsSyncPage with store drill-down cards an
 - Consumes: `StoreController`, `SettingsController`, `ExpressCard`, `ExpressSheetScaffold`, `MiniStatRow`, `MiniStatTile`, `StockMovementSheet`, `AddEditItemSheet`, `ItemDetailSheet`, `StoreQrScannerSheet`, `SettingsIconButton`.
 - Produces:
   - `enum StockFilterStatus { all, lowStock, outOfStock, withPhotos }` (shared cleanly across `StockHomePage` and `StockFilterSheet`).
-  - `StockFilterSheet` returning `({StockFilterStatus status, String categoryId})` on Apply/Clear.
+  - `StockFilterSheet` returning `({StockFilterStatus status, String categoryId, MaterialStage? stage, double? reqLength, double? reqWidth, double? reqThickness, DimensionUnit fitDimUnit})` on Apply/Clear.
   - `MaterialItemCard({Key? key, required MaterialItem item, required List<SizeVariant> variants, required StoreController store, required SettingsController settings, required VoidCallback onTap, required VoidCallback onQuickIn, required VoidCallback onQuickOut})`.
   - Updated `StockSummaryCard` adding `VoidCallback? onLowStockTap` so tapping `Low Stock` KPI filters directly.
-  - Streamlined `StockHomePage` (~300 lines, down from 713).
+  - Streamlined `StockHomePage` (~320 lines, down from 713).
 
-- [ ] **Step 1: Update `test/widgets/stock_home_widget_test.dart` for clean Search + Filter Sheet + KPI Filter + Extracted Card**
+- [ ] **Step 1: Update `test/widgets/stock_home_widget_test.dart` for clean Search + Filter Sheet + KPI Filter + Extracted Card + LxWxT Fit-Finder**
 
 Update `test/widgets/stock_home_widget_test.dart` (keep `LocalStore.init(memoryOnly: true)`):
 - Assert initial home view renders `StockSummaryCard` + Search bar + compact Quick Action row (`+ Stock IN`, `- Stock OUT`, `+ New Item`, `Transfer`) without cluttered horizontal filter strip above items.
-- Assert `MaterialItemCard` shows `GI Pipe`, variant pill (`1/2"` / quantity / `RA-S1`), and `Brass Valve`.
-- Test tapping `Low Stock` KPI tile (or opening `StockFilterSheet` via filter button icon -> `Low Stock`) filters to `Brass Valve` only and hides `GI Pipe`.
-- Test tapping active filter `Clear` / `StockFilterSheet` -> `Clear All` restores `GI Pipe` and `Brass Valve`.
-- Test search by bin code `'RA-S1'` filters cleanly to `GI Pipe`.
-- Test disabling `enablePricingValuation` removes `₹` / currency value from cards & KPI bar; enabling `compactView` switches cards to compact single-line summaries; disabling `enableLocationsHierarchy` removes bin code pills from variant chips cleanly.
+- Assert `MaterialItemCard` shows `GI Pipe`, variant pill (`1/2"` / quantity / `RA-S1`), and `Brass Valve`, plus an `OFFCUT` stage badge & dimensions (`120 × 80 × 20 mm`) when present & `enableOffcutTracking` is ON.
+- Test tapping `Low Stock` KPI tile filters to `Brass Valve` only and hides `GI Pipe`.
+- Test opening `StockFilterSheet`: filter by `Material Stage -> Offcut`, AND enter Fit-Finder `64`, `20`, `15` -> verifies fitting offcut piece (`120 × 80 × 20 mm`) matches cleanly at top ahead of larger full plates!
+- Test tapping active filter `Clear` / `StockFilterSheet` -> `Clear All` restores all items.
+- Test search by bin code `'RA-S1'` or normalized `'en31'` / `'64 20'` filters cleanly.
+- Test disabling `enablePricingValuation` removes `₹` / currency value; enabling `compactView` switches to compact single-line rows; disabling `enableLocationsHierarchy` removes bin code pills; disabling `enableOffcutTracking` hides stage badges & Offcut filter pills cleanly.
 
 - [ ] **Step 2: Create `lib/features/stock/widgets/stock_filter_sheet.dart`**
 
-Write `lib/features/stock/widgets/stock_filter_sheet.dart` (~160 lines):
+Write `lib/features/stock/widgets/stock_filter_sheet.dart` (~210 lines):
 - Defines `enum StockFilterStatus { all, lowStock, outOfStock, withPhotos }`.
 - Uses `ExpressSheetScaffold` (`title: strings.filtersTitle`, `primaryLabel: strings.applyBtn`, `secondaryLabel: strings.clearAllLabel`).
 - Body shows:
   - Status `Wrap` of filter chips (`All`, `Low Stock` only if `settings.enableReorderChecklist`, `Out of Stock`, `With Photos` only if `settings.enablePhotoProofs`).
+  - When `settings.enableOffcutTracking`: `Material Stage` `Wrap` (`All`, `Full Raw`, `Offcut / Remnant`, `In Process`, `Finished`).
   - Category `Wrap` of `All` + active `store.categories` chips (`strings.categoryName(cat)`).
-- Tapping `Clear All` pops `(status: StockFilterStatus.all, categoryId: '')`; tapping `Apply` pops selected record.
+  - When `settings.enableDimensionFitSearch && settings.enableSizeVariants`: clean collapsible `ExpressExpandableSection` (`title: strings.fitFinderTitle`, `subtitle/summary: strings.fitFinderSubtitle`) with 3 compact decimal inputs (`Length`, `Width`, `Thickness`) + `Dim Unit` (`mm`, `inch`, ... defaulting to `settings.defaultDimensionUnit`).
+- Tapping `Clear All` resets everything; tapping `Apply` returns filter criteria record.
 
 - [ ] **Step 3: Create `lib/features/stock/widgets/material_item_card.dart`**
 
-Extract and refine `_MaterialItemCard` + `_VariantPill` into `lib/features/stock/widgets/material_item_card.dart` (~260 lines):
-- Shows Category badge, Item name (`w800`), optional SKU/brand line, Low/Out badge (only when `settings.enableReorderChecklist`), and quick `+` (`LucideIcons.circlePlus`) / `-` (`LucideIcons.circleMinus`) movement icon buttons on single-variant or quick-stock items.
-- When `settings.compactView`: single clean subline (`totalQty`, variant count or size label, primary bin code when `enableLocationsHierarchy`, valuation when `enablePricingValuation`).
+Extract and refine `_MaterialItemCard` + `_VariantPill` into `lib/features/stock/widgets/material_item_card.dart` (~280 lines):
+- Shows Category badge, Item name (`w800`), optional SKU/Brand/Grade line (`MS`, `EN-31`), Low/Out badge (only when `settings.enableReorderChecklist`), and quick `+` (`LucideIcons.circlePlus`) / `-` (`LucideIcons.circleMinus`) movement icon buttons on single-variant or quick-stock items.
+- When `settings.compactView`: single clean subline (`totalQty`, variant count or size label, primary dim/stage if offcut, primary bin code when `enableLocationsHierarchy`, valuation when `enablePricingValuation`).
 - When `!settings.compactView`: clean wrapped bordered `_VariantPill`s showing:
-  - Size label (hidden/omitted if single `'Standard'` & `!enableSizeVariants`)
+  - Size label + dimensions (`AppFormatters.formatDimensions` if `enableSizeVariants` & dims present & not already identical to label!)
+  - Stage badge (`OFFCUT`, `IN PROCESS`, `FINISHED` pill when `settings.enableOffcutTracking && v.stage != MaterialStage.fullRaw`)
+  - Drawing ref badge (`v.drawingRef`, when `settings.enableDrawingRefField && v.drawingRef.isNotEmpty`)
   - Quantity (`AppFormatters.formatQty`)
   - Bin code badge (`bin.binCode`, shown ONLY when `settings.enableLocationsHierarchy && bin != null`)
   - Rate (`enablePricingValuation`) & photo icon (`enablePhotoProofs && v.photoPaths.isNotEmpty`)
@@ -406,12 +474,13 @@ Extract and refine `_MaterialItemCard` + `_VariantPill` into `lib/features/stock
 - [ ] **Step 4: Update `lib/features/stock/widgets/stock_summary_card.dart` & refactor `lib/features/stock/pages/stock_home_page.dart`**
 
 1. In `lib/features/stock/widgets/stock_summary_card.dart`: add `final VoidCallback? onLowStockTap;`, pass `onTap: onLowStockTap` to the `Low Stock` `MiniStatTile`, hide `Variants` tile cleanly when `!settings.enableSizeVariants`, hide `Low Stock` tile when `!settings.enableReorderChecklist`.
-2. In `lib/features/stock/pages/stock_home_page.dart` (~300 lines):
+2. In `lib/features/stock/pages/stock_home_page.dart` (~340 lines):
    - Row 1 Header: Store Location selector dropdown pill (`_pickActiveLocation`), `QR Scan` button (when `settings.enableQrScanner`), `SettingsIconButton`.
    - Row 2: `StockSummaryCard(onLowStockTap: ...)` (toggles between `StockFilterStatus.lowStock` and `all`).
    - Row 3: Quick Actions row (`+ Stock IN`, `- Stock OUT`, `+ New Item`, plus `⇄ Transfer` shown whenever `settings.enableLocationsHierarchy || store.activeStores.length > 1`).
-   - Row 4: `Row` with expanded `TextField` Search bar (`strings.searchHint`) + `OutlinedButton`/`IconButton` with `LucideIcons.slidersHorizontal` + badge dot when `_status != all || _categoryId.isNotEmpty`.
-   - Optional active-filter pill line ONLY when `_status != all || _categoryId.isNotEmpty` showing active filter label + `x Clear` button.
+   - Row 4: `Row` with expanded `TextField` Search bar (`strings.searchHint`) + `OutlinedButton`/`IconButton` with `LucideIcons.slidersHorizontal` + badge dot when any filter (`_status`, `_categoryId`, `_stage`, `_reqL/_reqW/_reqT`) is active.
+   - Optional active-filter pill line ONLY when filters are active (`Low Stock` / `Offcut` / `Fit >= 64x20x15 mm • Clear`) — zero scrolling chip strips cluttering the home feed!
+   - Apply `StockFitCalculator.findFittingVariants` ranking whenever Fit-Finder dimensions or Stage filters are active so fitting `Offcut` items surface first cleanly!
    - Filtered `ListView.builder` of `MaterialItemCard`s + clean Empty State card.
 
 - [ ] **Step 5: Format and analyze**
@@ -443,20 +512,23 @@ git commit -m "feat: streamline StockHomePage with Filter sheet, KPI tap filteri
   - Pinned footer `Save` button across all three forms via `ExpressSheetScaffold`.
   - Cascading `Store -> Rack -> Bin` selection (`LocationBinPicker`) with inline `+ Rack`/`+ Bin`.
   - Collapsed secondary spec sections (`ExpressExpandableSection(initiallyExpanded: false)`).
-  - Auto-reorder snackbar (`AppToast.show(context, strings.autoReorderAddedMsg)`) when `MovementOutcome.queuedAutoReorder == true`.
+  - Compact `L × W × T` (`mm`/`inch`) primary row in `AddEditItemSheet`/`VariantEditorSheet` when `enableSizeVariants` ON (auto-filling blank `Size Label` from `L × W × T`), plus optional `MaterialStage` + `Drawing / Job No.` when enabled.
+  - Optional 1-tap **"Save Leftover / Offcut (`Bacha Tukda`)"** switch inside `StockMovementSheet` (`Stock OUT` mode, when `settings.enableOffcutTracking` ON) atomically issuing parent plate & storing offcut piece in chosen bin.
+  - Auto-reorder & offcut snackbars (`AppToast.show`) on save.
 
-- [ ] **Step 1: Write failing widget test for docked forms & Review Focus #3 & #4**
+- [ ] **Step 1: Write failing widget test for docked forms, LxWxT auto-label & Save Leftover Offcut**
 
 Create `test/widgets/docked_forms_widget_test.dart`:
 - Test 1 (`AddEditItemSheet` on `400x600` surface):
   - Open `AddEditItemSheet`.
-  - Verify `Save` CTA is visible immediately without scrolling and `"More Specs & Options"` is collapsed (`findsNothing` for `SKU / Code` and `Length` until tapped).
-  - Enter `'Copper Pipe'`, enter Opening Qty `'12'`, tap `Save` directly -> item & variant persisted (`storeCtrl.items` contains `'Copper Pipe'`, qty `12`).
+  - Verify `Save` CTA is visible immediately without scrolling and `"More Specs & Options"` is collapsed (`findsNothing` for `SKU / Code` until tapped).
+  - Enter `'MS Plate'`, enter `L = 64`, `W = 20`, `T = 15`, enter Opening Qty `'5'`, tap `Save` directly without typing `Size Label` -> verifies item saved AND auto-generated label `'64 x 20 x 15 ...'` with `length: 64, width: 20, thickness: 15`!
 - Test 2 (`StockMovementSheet` with `enableLocationsHierarchy == false` & 2 stores):
   - Switch type to `Transfer` -> expect Destination Godown dropdown visible (`Godown B`) AND `Shelf / Bin` / `Rack` selectors hidden!
-  - Switch `requirePartyOnOut = true`, select `OUT` -> expect Party selector promoted cleanly outside collapsed `"Optional Details"` accordion so validation error / party picking needs zero extra expansion.
-- Test 3 (`autoAddLowStockReorder == true`):
-  - Record `Stock OUT` dropping qty below `minStockAlert` -> verify `outcome.queuedAutoReorder` shows `Added to Reorder List (Low Stock)` toast and adds item to `KhataReorderController.reorderItems`.
+  - Switch `requirePartyOnOut = true`, select `OUT` -> expect Party selector promoted cleanly outside collapsed `"Optional Details"` accordion.
+- Test 3 (`Save Leftover / Offcut` in `Stock OUT` & `autoAddLowStockReorder`):
+  - On `Stock OUT`, toggle `Save Leftover / Offcut`, enter `450`, `200`, `15` and qty `1` into `Offcut Bin`, tap `Save` -> verify source plate quantity decremented AND new child `SizeVariant` with `stage: MaterialStage.offcut` created inside `Offcut Bin`, plus `leftoverOffcutSavedMsg` toast!
+  - Separate OUT dropping qty below `minStockAlert` with `autoAddLowStockReorder = true` -> verify `Added to Reorder List (Low Stock)` toast and item added to `KhataReorderController.reorderItems`.
 
 - [ ] **Step 2: Run analyzer baseline**
 
@@ -464,47 +536,50 @@ Run: `dart analyze lib/features/stock/widgets test/widgets/docked_forms_widget_t
 
 - [ ] **Step 3: Refactor `lib/features/stock/widgets/add_edit_item_sheet.dart`**
 
-Restructure `AddEditItemSheet` (~380 lines, down from 682):
+Restructure `AddEditItemSheet` (~400 lines, down from 682):
 - Replace manual `Padding` + `SingleChildScrollView` + bottom `FilledButton` with `ExpressSheetScaffold(title: ..., primaryLabel: strings.save, primaryBusy: _saving, errorText: _errorText, onPrimaryPressed: _save, child: ...)`.
 - Primary visible section:
   - When creating (`existingItem == null`): `LocationBinPicker(initialStoreId: _storeId, initialBinId: _binId, onChanged: (sel) => setState(() { _storeId = sel.storeId; _binId = sel.binId; }))`.
   - When editing (`existingItem != null`): Store badge or non-editable location note (`Edit Item` edits metadata & category, while variants track per-bin stock).
   - `Item Name *` (`autofocus: existingItem == null`).
-  - `Category` dropdown (`_categoryId`, with clean chip or dropdown list).
+  - `Category` dropdown (`_categoryId`).
   - If `!_isEditing`:
-    - `Size / Variant Label` (shown when `settings.enableSizeVariants`, hidden cleanly when OFF).
+    - When `settings.enableSizeVariants`: compact **`L × W × T` (`DimUnit`)** 3-input row right in primary section + `Size / Variant Label` (`Hint: auto-filled from L x W x T if left blank`) so plate/block specs are effortless!
     - `Row`: `Opening Quantity` + `Default Unit` dropdown (plus `Custom Unit` field when `_unit == StockUnit.custom`).
+    - When `settings.enableOffcutTracking`: compact `Stage` chips/dropdown (`Full Raw`, `Offcut`, `In Process`, `Finished`) + optional `Drawing / Job No.` when `settings.enableDrawingRefField`.
 - Secondary `ExpressExpandableSection(title: strings.moreSpecsLabel, initiallyExpanded: false)` containing:
   - `SKU / Code`, `Brand / Grade`, `Description / Notes`.
-  - If `!_isEditing`: `Min Alert` (if `enableReorderChecklist`), `Rate per Unit` (if `enablePricingValuation`), Dimensions (`L x W x T / Dia` + `Dim Unit`, if `enableSizeVariants`), `Barcode / QR` (if `enableQrScanner`), and Photo attachment buttons (if `enablePhotoProofs`).
-- Preserve all validation, defaults (`settings.defaultUnit`, `settings.defaultMinStockAlert`, `settings.defaultDimensionUnit`), and `_save()` persistence behavior verbatim.
+  - If `!_isEditing`: `Diameter` (if `enableSizeVariants`), `Min Alert` (if `enableReorderChecklist`), `Rate per Unit` (if `enablePricingValuation`), `Barcode / QR` (if `enableQrScanner`), and Photo attachment buttons (if `enablePhotoProofs`).
+- Preserve all validation, defaults (`settings.defaultUnit`, `settings.defaultMinStockAlert`, `settings.defaultDimensionUnit`), and `_save()` persistence cleanly (auto-deriving label `"${L} x ${W} x ${T} ${dimUnit.name}"` when user entered `L/W/T` and left label blank!).
 
 - [ ] **Step 4: Refactor `lib/features/stock/widgets/variant_editor_sheet.dart`**
 
-Restructure `VariantEditorSheet` (~310 lines, down from 441):
+Restructure `VariantEditorSheet` (~330 lines, down from 441):
 - Wrap in `ExpressSheetScaffold(title: ..., primaryLabel: strings.save, primaryBusy: _saving, errorText: _errorText, onPrimaryPressed: _save, child: ...)`.
 - Primary section:
-  - `Size / Variant Label` (`autofocus: !_isEditing`).
-  - When `settings.enableLocationsHierarchy`: `LocationBinPicker(allowStoreSelection: false, initialStoreId: widget.item.storeId, initialBinId: _binId, onChanged: (sel) => setState(() => _binId = sel.binId))` (gives inline `+ Rack` / `+ Bin` right inside Variant editing too!).
+  - When `settings.enableSizeVariants`: compact `L × W × T` + `DimUnit` row + `Size / Variant Label` (auto-fills from L/W/T if blank).
+  - When `settings.enableOffcutTracking`: `MaterialStage` selector + optional `Drawing / Job No.` (`enableDrawingRefField`).
+  - When `settings.enableLocationsHierarchy`: `LocationBinPicker(allowStoreSelection: false, initialStoreId: widget.item.storeId, initialBinId: _binId, onChanged: (sel) => setState(() => _binId = sel.binId))`.
   - When `!_isEditing`: `Opening Quantity` + `Unit` (+ `Custom Unit`). When `_isEditing`: `Unit` (+ `Custom Unit`).
 - Collapsed `ExpressExpandableSection(title: strings.moreSpecsLabel, initiallyExpanded: false)`:
-  - `Min Alert` (if `enableReorderChecklist`), `Rate` (if `enablePricingValuation`), Dimensions (when `enableSizeVariants`), `Barcode/QR` (if `enableQrScanner`).
+  - `Diameter` (if `enableSizeVariants`), `Min Alert` (if `enableReorderChecklist`), `Rate` (if `enablePricingValuation`), `Barcode/QR` (if `enableQrScanner`).
 
 - [ ] **Step 5: Refactor `lib/features/stock/widgets/stock_movement_sheet.dart`**
 
-Restructure `StockMovementSheet` (~460 lines, down from 802):
-- Wrap in `ExpressSheetScaffold(title: strings.recordMovementTitle, primaryLabel: strings.save, primaryBusy: _saving, errorText: _errorText, onPrimaryPressed: _save, child: ...)`.
-- Extract compact internal helper `_MovementTypeSelector` & `_BalancePreviewPill` so `build()` stays clean and shallow!
+Restructure `StockMovementSheet` (~500 lines, down from 802):
+- Wrap in `ExpressSheetScaffold(title: ..., primaryLabel: strings.save, primaryBusy: _saving, errorText: _errorText, onPrimaryPressed: _save, child: ...)`.
+- Extract compact internal helpers `_MovementTypeSelector`, `_BalancePreviewPill`, `_OffcutCaptureCard` cleanly so each unit stays concise!
 - Visible movement types: always `inStock`, `out`, `returnIn`, `adjustment`; include `transfer` ONLY when `settings.enableLocationsHierarchy || store.activeStores.length > 1`.
 - Primary section:
   - Movement Type chips (`IN`, `OUT`, [`Transfer`], `Return`, `Count`).
-  - Item & Variant pickers (showing current quantity & bin code badge cleanly).
+  - Item & Variant pickers (showing current quantity, dims, stage, & bin code badge cleanly).
   - Quantity input + Quick Qty Preset chips (`settings.quickQtyPresets`) + live `Balance Preview` badge.
   - On `MovementType.transfer`: `LocationBinPicker(allowStoreSelection: store.activeStores.length > 1, storeLabel: strings.destStoreLabel, binLabel: strings.destBinLabel, initialStoreId: _destStoreId, initialBinId: _destBinId, onChanged: ...)` — automatically hides Rack/Bin & supports cross-godown store picker when `enableLocationsHierarchy == false`!
   - Conditional Party picker promoted above accordion when `(type == MovementType.out || type == MovementType.returnIn) && (settings.requirePartyOnOut || widget.preselectedParty != null)`.
+  - On `MovementType.out` when `settings.enableOffcutTracking`: lightweight switch row **`Save Leftover / Offcut (Bacha Tukda)`** (OFF by default). When toggled ON, expands `_OffcutCaptureCard` (inline leftover `L`, `W`, `T`, leftover `Qty`, and `LocationBinPicker` defaulting to active store for picking Offcut Bin!).
 - Collapsed `ExpressExpandableSection(title: strings.optionalDetailsLabel, initiallyExpanded: false)` containing:
-  - Party selector (if not already promoted above), `Bill / Challan No.`, `Rate per Unit` (if `enablePricingValuation`), `Note / Cut Details`, and `Photo Proofs` (if `enablePhotoProofs`).
-- Inside `_save()`: after `final outcome = await store.recordMovement(...)`, if `outcome.queuedAutoReorder && mounted`, capture `AppToast.show(context, strings.autoReorderAddedMsg)` before/right on pop cleanly (using `ScaffoldMessenger` before pop or parent context cleanly — note popping then calling `AppToast.show(rootNavContext, ...)` or capturing messenger before pop guarantees snackbar visibility!).
+  - Party selector (if not already promoted above), `Bill / Drawing / Challan No.`, `Rate per Unit` (if `enablePricingValuation`), `Note / Cut Details`, and `Photo Proofs` (if `enablePhotoProofs`).
+- Inside `_save()`: capture `ScaffoldMessenger` before `Navigator.pop` and show clear `AppToast.show` for `outcome.createdOffcutVariant != null` (`leftoverOffcutSavedMsg`) and/or `outcome.queuedAutoReorder` (`autoReorderAddedMsg`)!
 
 - [ ] **Step 6: Format, analyze & verify `stock_home_widget_test.dart` still passes analyzer**
 
@@ -545,7 +620,7 @@ git commit -m "feat: rebuild item, variant, and movement forms on ExpressSheetSc
   - `OnboardingPage` (~380 lines) + `onboarding_chrome.dart` (~190 lines) + `onboarding_steps.dart` (~520 lines).
   - `BackupActionsHelper` (`exportBackupZip`, `restoreBackupZip` shared cleanly by `SettingsPage` and `ReportsSettingsPage`, removing duplicated zip/restore dialogs).
   - `SetupGuideSheet` (read-only **Hierarchy & Workflow Guide** using `ExpressSheetScaffold` with `Got It` dismiss button).
-  - `SettingsPage` (~410 lines) + `settings_dialogs.dart` (~420 lines) with Backup & Restore always available in `SettingsPage` even when `enablePdfReports == false`, plus `Setup Guide` row under Business & Places.
+  - `SettingsPage` (~430 lines) + `settings_dialogs.dart` (~420 lines) with Backup & Restore always available in `SettingsPage` even when `enablePdfReports == false`, plus `Setup Guide` row under Business & Places, plus the 3 Workshop Customization switches (`Offcut / Bacha Tukda Tracker`, `Dimension LxWxT Fit-Finder`, `Drawing / Job No. & Material Stage`) and 1-tap `Workshop / Metal Shop Preset` vs `Standard Shop Preset` controls.
 
 - [ ] **Step 1: Split `StoreController` into cohesive Dart `part` files (Zero behavior change)**
 
@@ -572,9 +647,11 @@ git commit -m "feat: rebuild item, variant, and movement forms on ExpressSheetSc
    - Daily flow (`+ New Item -> Stock IN/OUT -> Party Khata -> Auto Reorder`)
    - Live ON/OFF customization & `.zip` backup reminder.
 3. Extract `SettingsSectionHeader`, `SettingsFeatureToggleTile`, `BusinessProfileDialog`, `CurrencyDialog`, `DefaultsDialog`, `ManageCategoriesSheet` into `lib/features/reports_settings/widgets/settings_dialogs.dart` (~420 lines).
-4. Update `lib/features/reports_settings/pages/settings_page.dart` (~410 lines):
+4. Update `lib/features/reports_settings/pages/settings_page.dart` (~430 lines):
    - Keep `SettingsIconButton` cleanly.
    - Add `Hierarchy & Workflow Guide` (`ExpressGroupTile`) inside Business section opening `SetupGuideSheet`.
+   - Under `Feature Modules (ON / OFF)` include the 3 Workshop toggles (`enableOffcutTracking`, `enableDimensionFitSearch`, `enableDrawingRefField`).
+   - Under `Store Rules & System Custom` include quick **Preset Modes** (`Metal / Fabrication Workshop` applying `mm` + offcut/fit-finder/drawing tracking vs `Simple Store / Shop`) alongside Currency, Defaults, Presets, Categories, Reset Defaults.
    - Expose `Export Full .zip Backup` and `Restore from .zip Backup` directly under Appearance, Lock & Backup section (via `BackupActionsHelper`), remaining accessible even when `enablePdfReports == false`.
 5. Update `lib/features/reports_settings/pages/reports_settings_page.dart` to use `BackupActionsHelper` (deduplicating backup/restore code cleanly!).
 

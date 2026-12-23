@@ -154,3 +154,23 @@ Split oversized files into clean, cohesive modules without changing public signa
   - `flutter analyze --no-fatal-infos`
   - `flutter test --concurrency=2 --timeout 60s -r expanded` (updating widget tests to verify dynamic `FloatingNavBar` tab hiding, hierarchical `LocationBinPicker` -> `Store -> Rack -> Bin`, docked `Save` visibility on 800x600 without awkward scrolling past 14 fields, and all Settings ON/OFF behaviors)
   - `flutter build apk --release` & `flutter build appbundle --release` -> artifact upload
+
+---
+
+## 6. Workshop Offcut, `L × W × T` Fit-Finder & Full Customization Addendum
+
+Added per user's fabrication workshop requirements (raw MS / EN-31 steel plates cut from drawings like `JT-2026-208-04`, leaving `L × W × T` leftover offcuts whose rack/bin location gets lost without structured tracking):
+
+- **Data Model (`SizeVariant` & `StockMovement` backward-compatible):**
+  - Add `MaterialStage` enum (`fullRaw`, `offcut`, `inProcess`, `finished`, defaulting to `fullRaw`).
+  - Add optional defaulted fields on `SizeVariant`: `stage` (`MaterialStage.fullRaw`), `drawingRef` (`''`), `sourceVariantId` (`''`). Preserve `specSignature` equality for existing `fullRaw` records while keeping distinct stages (`offcut`, etc.) separate across transfers.
+- **Pure-Dart `StockFitCalculator` (`lib/core/calc/stock_fit_calculator.dart`):**
+  - Convert stored plate dimensions (`mm`, `cm`, `m`, `inch`, `ft`) into common millimeters and match required cut dimensions (`L × W × T`, rotation-aware descending check) with quantity > 0.
+  - Rank results with **Offcut pieces (`MaterialStage.offcut`) first**, sorted ascending by leftover waste volume so operators always reuse the smallest suitable leftover block before cutting a full raw plate.
+  - Normalized multi-token search matching across `name`, `brandOrGrade` (`EN-31` matches `EN31`), `skuOrCode`, `drawingRef`, formatted `L × W × T`, and `Rack`/`Bin` codes.
+- **1-Tap Leftover / Offcut Capture inside `Stock OUT`:**
+  - Optional `OffcutDraft` inside `MovementInput` + `StoreController.recordMovement` creates the child offcut `SizeVariant` (`stage: MaterialStage.offcut`, `sourceVariantId`, `drawingRef`) in the chosen Offcut Bin atomically alongside issuing the parent plate/bar.
+- **Full ON/OFF Customization & Presets (`SettingsController` + `SettingsPage`):**
+  - Add toggle flags (all default `true` and resettable): `enableOffcutTracking`, `enableDimensionFitSearch`, `enableDrawingRefField`.
+  - Add 1-tap `applyShopPreset(...)` (`Workshop / Metal Fabrication` vs `General Store / Shop`) in Settings alongside individual module ON/OFF toggles.
+  - Keep primary `L × W × T` (`mm`/`inch`) inputs visible directly inside `AddEditItemSheet` / `VariantEditorSheet` whenever `enableSizeVariants` is ON (auto-generating size label from `L × W × T` if left empty), and render `Material Stage` + `Fit-Finder (Min L × W × T)` inside `StockFilterSheet` when enabled.
