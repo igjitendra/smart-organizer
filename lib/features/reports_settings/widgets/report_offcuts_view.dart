@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/calc/report_calculator.dart';
+import 'package:smart_organizer/core/motion/express_motion.dart';
 import 'package:smart_organizer/core/utils/formatters.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
