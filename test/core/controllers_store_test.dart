@@ -1116,4 +1116,50 @@ void main() {
       parent.item.itemId,
     );
   });
+
+  test('saveNewItemWithVariant and addVariantToItem persist stage and drawingRef atomically', () async {
+    final settings = SettingsController()..load();
+    final khata = KhataReorderController()..load();
+    final store = StoreController(
+      khataController: khata,
+      settingsController: settings,
+    )..load();
+
+    final st = await store.createStore(name: 'Fab Shop', code: 'FAB');
+    final saved = await store.saveNewItemWithVariant(
+      storeId: st.storeId,
+      name: 'SS Sheet',
+      variantLabel: '400x200x3 mm',
+      initialQty: 3,
+      unit: StockUnit.pcs,
+      stage: MaterialStage.offcut,
+      drawingRef: '  DRG-404  ',
+    );
+    expect(saved.variant.stage, MaterialStage.offcut);
+    expect(saved.variant.drawingRef, 'DRG-404');
+    expect(saved.openingMovement, isNotNull);
+
+    final added = await store.addVariantToItem(
+      itemId: saved.item.itemId,
+      label: 'Cut 150x100',
+      initialQty: 2,
+      unit: StockUnit.pcs,
+      stage: MaterialStage.cutPiece,
+      drawingRef: 'JOB-99',
+    );
+    expect(added.variant.stage, MaterialStage.cutPiece);
+    expect(added.variant.drawingRef, 'JOB-99');
+    expect(added.openingMovement, isNotNull);
+
+    final reloaded = StoreController(
+      khataController: khata,
+      settingsController: settings,
+    )..load();
+    final reloadedFirst = reloaded.variantById(saved.variant.variantId);
+    final reloadedSecond = reloaded.variantById(added.variant.variantId);
+    expect(reloadedFirst?.stage, MaterialStage.offcut);
+    expect(reloadedFirst?.drawingRef, 'DRG-404');
+    expect(reloadedSecond?.stage, MaterialStage.cutPiece);
+    expect(reloadedSecond?.drawingRef, 'JOB-99');
+  });
 }

@@ -238,14 +238,10 @@ class _VariantEditorSheetState extends State<VariantEditorSheet> {
         minStockAlert: minAlert,
         unitRate: rate,
         barcodeOrQr: barcode,
+        stage: stage,
+        drawingRef: drg,
       );
-      var result = created.variant;
-      if (stage != MaterialStage.fullRaw || drg.isNotEmpty) {
-        result = await storeCtrl.updateVariantMetadata(
-          result.copyWith(stage: stage, drawingRef: drg),
-        );
-      }
-      if (mounted) Navigator.of(context).pop(result);
+      if (mounted) Navigator.of(context).pop(created.variant);
     } catch (e) {
       if (mounted) {
         setState(() {

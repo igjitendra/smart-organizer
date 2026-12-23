@@ -239,6 +239,13 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
           ? _binId
           : '';
 
+      final stage = settings.enableOffcutTracking
+          ? _stage
+          : MaterialStage.fullRaw;
+      final drg = settings.enableDrawingRefField
+          ? _drawingRefCtrl.text.trim()
+          : '';
+
       final saved = await storeCtrl.saveNewItemWithVariant(
         storeId: _storeId,
         name: name,
@@ -260,19 +267,9 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
         minStockAlert: minAlert,
         unitRate: rate,
         barcodeOrQr: settings.enableQrScanner ? _barcodeCtrl.text.trim() : '',
+        stage: stage,
+        drawingRef: drg,
       );
-
-      final stage = settings.enableOffcutTracking
-          ? _stage
-          : MaterialStage.fullRaw;
-      final drg = settings.enableDrawingRefField
-          ? _drawingRefCtrl.text.trim()
-          : '';
-      if (stage != MaterialStage.fullRaw || drg.isNotEmpty) {
-        await storeCtrl.updateVariantMetadata(
-          saved.variant.copyWith(stage: stage, drawingRef: drg),
-        );
-      }
       if (mounted) Navigator.of(context).pop(saved.item);
     } catch (e) {
       if (mounted) {
