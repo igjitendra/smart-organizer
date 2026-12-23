@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/floating_nav_bar.dart';
+import 'package:smart_organizer/core/i18n/app_strings.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
 import 'package:smart_organizer/features/khata_reorder/pages/tools_organizer_page.dart';
 import 'package:smart_organizer/features/locations_sync/pages/locations_sync_page.dart';
@@ -12,7 +14,35 @@ import 'package:smart_organizer/features/reports_settings/pages/settings_page.da
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/stock/pages/stock_home_page.dart';
 
-/// Main 4-tab application shell hosting the spring-animated [FloatingNavBar].
+/// Computes the ordered list of visible shell tab keys from live [SettingsController] flags.
+@visibleForTesting
+List<String> buildVisibleShellTabKeys(SettingsController settings) {
+  return <String>[
+    'stock',
+    if (settings.enableLocationsHierarchy ||
+        settings.enableQrScanner ||
+        settings.enableLanSync)
+      'locations',
+    if (settings.enablePartyKhata || settings.enableReorderChecklist) 'khata',
+    if (settings.enablePdfReports) 'reports',
+  ];
+}
+
+class _ShellTabSpec {
+  const _ShellTabSpec({
+    required this.key,
+    required this.icon,
+    required this.label,
+    required this.page,
+  });
+
+  final String key;
+  final IconData icon;
+  final String label;
+  final Widget page;
+}
+
+/// Main dynamic-tab application shell hosting the spring-animated [FloatingNavBar].
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -22,7 +52,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell>
     with SingleTickerProviderStateMixin {
-  int _index = 0;
+  String _activeKey = 'stock';
   final ValueNotifier<bool> _compact = ValueNotifier<bool>(false);
   final ValueNotifier<int> _toolsSubTabNotifier = ValueNotifier<int>(0);
   late final AnimationController _swap;
@@ -41,9 +71,56 @@ class _HomeShellState extends State<HomeShell>
     super.dispose();
   }
 
-  void _selectTab(int next) {
-    if (next == _index) return;
-    setState(() => _index = next);
+  void _openSettings() => SettingsPage.open(context);
+
+  List<_ShellTabSpec> _visibleTabs(
+    SettingsController settings,
+    AppStrings strings,
+  ) {
+    final keys = buildVisibleShellTabKeys(settings);
+    return <_ShellTabSpec>[
+      for (final key in keys)
+        switch (key) {
+          'stock' => _ShellTabSpec(
+            key: 'stock',
+            icon: LucideIcons.warehouse,
+            label: strings.tabStock,
+            page: StockHomePage(
+              onScanQr: () => StoreQrScannerSheet.show(context),
+              onOpenSettings: _openSettings,
+            ),
+          ),
+          'locations' => _ShellTabSpec(
+            key: 'locations',
+            icon: LucideIcons.mapPin,
+            label: settings.enableLocationsHierarchy
+                ? strings.tabLocations
+                : strings.storesAndSyncTab,
+            page: LocationsSyncPage(onOpenSettings: _openSettings),
+          ),
+          'khata' => _ShellTabSpec(
+            key: 'khata',
+            icon: LucideIcons.users,
+            label: strings.tabKhata,
+            page: ToolsOrganizerPage(
+              tabNotifier: _toolsSubTabNotifier,
+              onOpenSettings: _openSettings,
+            ),
+          ),
+          'reports' => _ShellTabSpec(
+            key: 'reports',
+            icon: LucideIcons.chartPie,
+            label: strings.tabReports,
+            page: const ReportsSettingsPage(),
+          ),
+          _ => throw StateError('Unknown shell tab key: $key'),
+        },
+    ];
+  }
+
+  void _selectTabByKey(String nextKey) {
+    if (nextKey == _activeKey) return;
+    setState(() => _activeKey = nextKey);
     _compact.value = false;
     if (!MediaQuery.disableAnimationsOf(context)) {
       _swap.forward(from: 0);
@@ -67,15 +144,27 @@ class _HomeShellState extends State<HomeShell>
 
   @override
   Widget build(BuildContext context) {
-    final strings = context.watch<SettingsController>().strings;
+    final settings = context.watch<SettingsController>();
+    final strings = settings.strings;
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final tabs = _visibleTabs(settings, strings);
+    final resolvedIndex = tabs.indexWhere((t) => t.key == _activeKey);
+    final safeIndex = resolvedIndex >= 0 ? resolvedIndex : 0;
+
+    if (resolvedIndex < 0 && _activeKey != 'stock') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeKey != 'stock') {
+          setState(() => _activeKey = 'stock');
+        }
+      });
+    }
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_index != 0) {
-          _selectTab(0);
+        if (safeIndex != 0) {
+          _selectTabByKey(tabs.first.key);
         } else {
           SystemNavigator.pop();
         }
@@ -101,20 +190,13 @@ class _HomeShellState extends State<HomeShell>
                     );
                   },
                   child: IndexedStack(
-                    index: _index,
+                    index: safeIndex,
                     children: <Widget>[
-                      StockHomePage(
-                        onScanQr: () => StoreQrScannerSheet.show(context),
-                        onOpenSettings: () => SettingsPage.open(context),
-                      ),
-                      LocationsSyncPage(
-                        onOpenSettings: () => SettingsPage.open(context),
-                      ),
-                      ToolsOrganizerPage(
-                        tabNotifier: _toolsSubTabNotifier,
-                        onOpenSettings: () => SettingsPage.open(context),
-                      ),
-                      const ReportsSettingsPage(),
+                      for (final tab in tabs)
+                        KeyedSubtree(
+                          key: ValueKey<String>(tab.key),
+                          child: tab.page,
+                        ),
                     ],
                   ),
                 ),
@@ -125,26 +207,16 @@ class _HomeShellState extends State<HomeShell>
                 bottom: bottomPadding + 14,
                 child: Center(
                   child: FloatingNavBar(
-                    selectedIndex: _index,
-                    onSelect: _selectTab,
+                    selectedIndex: safeIndex,
+                    onSelect: (index) {
+                      if (index >= 0 && index < tabs.length) {
+                        _selectTabByKey(tabs[index].key);
+                      }
+                    },
                     compact: _compact,
                     items: <FloatingNavItem>[
-                      FloatingNavItem(
-                        icon: LucideIcons.boxes,
-                        label: strings.tabStock,
-                      ),
-                      FloatingNavItem(
-                        icon: LucideIcons.warehouse,
-                        label: strings.tabLocations,
-                      ),
-                      FloatingNavItem(
-                        icon: LucideIcons.walletCards,
-                        label: strings.tabKhata,
-                      ),
-                      FloatingNavItem(
-                        icon: LucideIcons.chartColumn,
-                        label: strings.tabReports,
-                      ),
+                      for (final tab in tabs)
+                        FloatingNavItem(icon: tab.icon, label: tab.label),
                     ],
                   ),
                 ),

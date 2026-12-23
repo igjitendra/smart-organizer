@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
-import 'package:smart_organizer/core/widgets/express_card.dart';
 import 'package:smart_organizer/features/khata_reorder/widgets/party_khata_view.dart';
 import 'package:smart_organizer/features/khata_reorder/widgets/reorder_view.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
@@ -40,6 +39,17 @@ class _ToolsOrganizerPageState extends State<ToolsOrganizerPage> {
 
     final showKhata = settings.enablePartyKhata;
     final showReorder = settings.enableReorderChecklist;
+    if (!showKhata && !showReorder) {
+      return const SizedBox.shrink();
+    }
+
+    final bothEnabled = showKhata && showReorder;
+    final headerTitle = bothEnabled
+        ? strings.tabKhata
+        : (showKhata ? strings.khataTabLabel : strings.reorderTabLabel);
+    final headerSubtitle = bothEnabled
+        ? strings.khataSubtitle
+        : (showKhata ? strings.featPartyKhataDesc : strings.featReorderDesc);
 
     return ValueListenableBuilder<int>(
       valueListenable: _notifier,
@@ -63,7 +73,7 @@ class _ToolsOrganizerPageState extends State<ToolsOrganizerPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          strings.tabKhata,
+                          headerTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -73,7 +83,7 @@ class _ToolsOrganizerPageState extends State<ToolsOrganizerPage> {
                           ),
                         ),
                         Text(
-                          strings.khataSubtitle,
+                          headerSubtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -109,85 +119,71 @@ class _ToolsOrganizerPageState extends State<ToolsOrganizerPage> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (!showKhata && !showReorder)
-                ExpressCard(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: <Widget>[
-                      Icon(
-                        LucideIcons.slidersHorizontal,
-                        size: 34,
-                        color: tokens.muted,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${strings.featPartyKhata} & ${strings.featReorder}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        strings.modulesTurnedOffMsg,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12.5, color: tokens.muted),
-                      ),
-                      if (widget.onOpenSettings != null) ...<Widget>[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: widget.onOpenSettings,
-                          icon: const Icon(LucideIcons.settings, size: 16),
-                          label: Text(strings.openSettings),
-                        ),
-                      ],
-                    ],
-                  ),
-                )
-              else ...<Widget>[
-                if (showKhata && showReorder) ...<Widget>[
-                  SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: <ButtonSegment<int>>[
-                      ButtonSegment<int>(
-                        value: 0,
-                        icon: const Icon(LucideIcons.handCoins, size: 16),
-                        label: Text(strings.khataTabLabel),
-                      ),
-                      ButtonSegment<int>(
-                        value: 1,
-                        icon: const Icon(LucideIcons.listChecks, size: 16),
-                        label: Text(strings.reorderTabLabel),
-                      ),
-                    ],
-                    selected: <int>{effectiveTab},
-                    onSelectionChanged: (values) {
-                      HapticFeedback.selectionClick();
-                      _notifier.value = values.first;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                AnimatedSwitcher(
-                  duration: Express.fast,
-                  switchInCurve: Express.settle,
-                  switchOutCurve: Express.settle,
-                  child: effectiveTab == 0
-                      ? const KeyedSubtree(
-                          key: ValueKey<String>('tools_party_khata'),
-                          child: PartyKhataView(),
-                        )
-                      : const KeyedSubtree(
-                          key: ValueKey<String>('tools_reorder_list'),
-                          child: ReorderView(),
-                        ),
+              if (bothEnabled) ...<Widget>[
+                _SegmentedSubTabBar(
+                  selectedIndex: effectiveTab,
+                  khataLabel: strings.khataTabLabel,
+                  reorderLabel: strings.reorderTabLabel,
+                  onSelected: (next) {
+                    HapticFeedback.selectionClick();
+                    _notifier.value = next;
+                  },
                 ),
+                const SizedBox(height: 14),
               ],
+              AnimatedSwitcher(
+                duration: Express.fast,
+                switchInCurve: Express.settle,
+                switchOutCurve: Express.settle,
+                child: effectiveTab == 0
+                    ? const KeyedSubtree(
+                        key: ValueKey<String>('tools_party_khata'),
+                        child: PartyKhataView(),
+                      )
+                    : const KeyedSubtree(
+                        key: ValueKey<String>('tools_reorder_list'),
+                        child: ReorderView(),
+                      ),
+              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _SegmentedSubTabBar extends StatelessWidget {
+  const _SegmentedSubTabBar({
+    required this.selectedIndex,
+    required this.khataLabel,
+    required this.reorderLabel,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final String khataLabel;
+  final String reorderLabel;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<int>(
+      showSelectedIcon: false,
+      segments: <ButtonSegment<int>>[
+        ButtonSegment<int>(
+          value: 0,
+          icon: const Icon(LucideIcons.handCoins, size: 16),
+          label: Text(khataLabel),
+        ),
+        ButtonSegment<int>(
+          value: 1,
+          icon: const Icon(LucideIcons.listChecks, size: 16),
+          label: Text(reorderLabel),
+        ),
+      ],
+      selected: <int>{selectedIndex},
+      onSelectionChanged: (values) => onSelected(values.first),
     );
   }
 }

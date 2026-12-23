@@ -394,9 +394,6 @@ class AppStrings {
   String get noRacksYetHint => hindi
       ? 'अभी कोई रैक नहीं है — रैक और बिन जोड़ने के लिए "+ रैक जोड़ें" दबाएं।'
       : 'No racks yet — tap "+ Add Rack" to organize shelves and bins.';
-  String get modulesTurnedOffMsg => hindi
-      ? 'सेटिंग्स में दोनों मॉड्यूल बंद किए गए हैं।'
-      : 'Both modules are turned OFF in Settings.';
   String get pendingLabel => hindi ? 'बाकी' : 'Pending';
   String get dueLabel => hindi ? 'लेना है (Due)' : 'Due';
   String get payableLabel => hindi ? 'देना है (Payable)' : 'Payable';

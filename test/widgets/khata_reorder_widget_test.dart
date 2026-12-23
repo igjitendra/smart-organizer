@@ -162,4 +162,69 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'ToolsOrganizerPage auto-hides segmented sub-tab toggle when only one module is enabled',
+    (tester) async {
+      final settings = SettingsController()..load();
+      final khata = KhataReorderController()..load();
+      final storeCtrl = StoreController(
+        khataController: khata,
+        settingsController: settings,
+      )..load();
+
+      final st = await storeCtrl.createStore(name: 'Main Store', code: 'MAIN');
+      await khata.saveParty(
+        storeId: st.storeId,
+        name: 'Ramesh',
+        role: PartyRole.worker,
+      );
+      await khata.saveReorderItem(
+        storeId: st.storeId,
+        title: 'Welding Rods',
+        neededQty: 2,
+        unit: 'box',
+      );
+      await settings.completeOnboarding(
+        businessType: BusinessType.company,
+        businessName: 'Bharat Co',
+        activeStoreId: st.storeId,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: <ChangeNotifierProvider<ChangeNotifier>>[
+            ChangeNotifierProvider<SettingsController>.value(value: settings),
+            ChangeNotifierProvider<KhataReorderController>.value(value: khata),
+            ChangeNotifierProvider<StoreController>.value(value: storeCtrl),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(settings.accentColor),
+            home: const Scaffold(body: SafeArea(child: ToolsOrganizerPage())),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Both enabled -> SegmentedButton visible
+      expect(find.byType(SegmentedButton<int>), findsOneWidget);
+
+      // Only Reorder enabled -> toggle hidden, Reorder List header & item shown directly
+      await settings.setFeatureFlag('enablePartyKhata', false);
+      await tester.pumpAndSettle();
+      expect(find.byType(SegmentedButton<int>), findsNothing);
+      expect(find.text('Reorder List'), findsOneWidget);
+      expect(find.text('Welding Rods'), findsOneWidget);
+      expect(find.text('Ramesh'), findsNothing);
+
+      // Only Khata enabled -> toggle hidden, Party Khata header & party shown directly
+      await settings.setFeatureFlag('enablePartyKhata', true);
+      await settings.setFeatureFlag('enableReorderChecklist', false);
+      await tester.pumpAndSettle();
+      expect(find.byType(SegmentedButton<int>), findsNothing);
+      expect(find.text('Party Khata'), findsOneWidget);
+      expect(find.text('Ramesh'), findsOneWidget);
+      expect(find.text('Welding Rods'), findsNothing);
+    },
+  );
 }
