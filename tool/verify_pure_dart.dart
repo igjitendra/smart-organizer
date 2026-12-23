@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../lib/core/calc/party_khata_calculator.dart';
+import '../lib/core/calc/report_calculator.dart';
 import '../lib/core/calc/stock_calculator.dart';
 import '../lib/core/calc/stock_fit_calculator.dart';
 import '../lib/core/utils/date_utils.dart';
@@ -2503,5 +2504,75 @@ Future<void> _verifyTask4Sync() async {
       variant: fullPlateVariant,
     ),
     'StockFitCalculator.matchesSearchQuery(1,000 500)',
+  );
+
+  // ReportCalculator pure-Dart checks
+  final reportAnchor = DateTime(2026, 12, 23, 12, 0);
+  final reportMoves = <StockMovement>[
+    const StockMovement(
+      movementId: 'rm-1',
+      storeId: 's1',
+      itemId: 'i1',
+      variantId: 'v1',
+      type: MovementType.inPurchase,
+      quantity: 12,
+      signedDelta: 12,
+      totalAmount: 1200,
+      dateKey: '2026-12-23',
+    ),
+    const StockMovement(
+      movementId: 'rm-2',
+      storeId: 's1',
+      itemId: 'i1',
+      variantId: 'v1',
+      type: MovementType.outIssue,
+      quantity: 4,
+      signedDelta: -4,
+      totalAmount: 400,
+      dateKey: '2026-12-18',
+    ),
+    const StockMovement(
+      movementId: 'rm-3',
+      storeId: 's1',
+      itemId: 'i1',
+      variantId: 'v1',
+      type: MovementType.opening,
+      quantity: 5,
+      signedDelta: 5,
+      totalAmount: 500,
+      dateKey: '2026-11-01',
+    ),
+  ];
+  _expectEqual(
+    ReportCalculator.filterMovementsByDate(
+      reportMoves,
+      ReportDateRange.today,
+      now: reportAnchor,
+    ).length,
+    1,
+    'ReportCalculator.today',
+  );
+  final r7 = ReportCalculator.filterMovementsByDate(
+    reportMoves,
+    ReportDateRange.week7,
+    now: reportAnchor,
+  );
+  _expectEqual(r7.length, 2, 'ReportCalculator.week7');
+  final rSum = ReportCalculator.summarizeMovements(r7);
+  _expectEqual(rSum.totalInQty, 12.0, 'ReportCalculator.summary.in');
+  _expectEqual(rSum.totalOutQty, 4.0, 'ReportCalculator.summary.out');
+  _expectEqual(
+    rSum.totalMovementAmount,
+    1600.0,
+    'ReportCalculator.summary.amt',
+  );
+  _expectEqual(
+    ReportCalculator.filterOffcutVariants(<SizeVariant>[
+      fitFullRaw,
+      fitZeroQty,
+      fitSmallOffcut,
+    ]).map((v) => v.variantId).toList().join(','),
+    'fit-small',
+    'ReportCalculator.filterOffcutVariants',
   );
 }

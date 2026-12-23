@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_palette.dart';
 import 'package:smart_organizer/app/theme/app_theme.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
+import 'package:smart_organizer/features/khata_reorder/data/party_profile.dart';
 import 'package:smart_organizer/features/khata_reorder/state/khata_reorder_controller.dart';
 import 'package:smart_organizer/features/reports_settings/pages/reports_settings_page.dart';
 import 'package:smart_organizer/features/reports_settings/pages/settings_page.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/reports_settings/widgets/setup_guide_sheet.dart';
+import 'package:smart_organizer/features/stock/data/size_variant.dart';
+import 'package:smart_organizer/features/stock/data/stock_movement.dart';
 import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 
@@ -196,6 +199,157 @@ void main() {
       expect(settings.enableOffcutTracking, isTrue);
       expect(settings.enableDimensionFitSearch, isTrue);
       expect(settings.enableDrawingRefField, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Reports tab removes Backup/Settings clutter and shows Stock Register, Movements, Offcuts, Alerts & Khata views',
+    (tester) async {
+      final settings = SettingsController()..load();
+      final khata = KhataReorderController()..load();
+      final storeCtrl = StoreController(
+        khataController: khata,
+        settingsController: settings,
+      )..load();
+
+      final st = await storeCtrl.createStore(
+        name: 'Main Plate Yard',
+        code: 'PLT',
+      );
+      final rack = await storeCtrl.saveRack(
+        storeId: st.storeId,
+        name: 'Rack R1',
+        code: 'R1',
+      );
+      final bin = await storeCtrl.saveBin(
+        storeId: st.storeId,
+        rackId: rack.rackId,
+        shelfLabel: 'Offcut Shelf',
+        binCode: 'PLT-OFF1',
+      );
+      final plate = await storeCtrl.saveNewItemWithVariant(
+        storeId: st.storeId,
+        name: 'EN-31 Plate',
+        binId: bin.binId,
+        variantLabel: '1000x500x20 mm',
+        length: 1000,
+        width: 500,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        initialQty: 2,
+        minStockAlert: 5,
+        unit: StockUnit.sheet,
+        unitRate: 2500,
+      );
+      await storeCtrl.addVariantToItem(
+        itemId: plate.item.itemId,
+        binId: bin.binId,
+        label: '120x80x20 mm',
+        length: 120,
+        width: 80,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        initialQty: 1,
+        unit: StockUnit.pcs,
+        stage: MaterialStage.offcut,
+        drawingRef: 'JT-2026-208',
+      );
+      final ramesh = await khata.saveParty(
+        storeId: st.storeId,
+        name: 'Ramesh',
+        role: PartyRole.worker,
+      );
+      await storeCtrl.recordMovement(
+        MovementInput(
+          storeId: st.storeId,
+          itemId: plate.item.itemId,
+          variantId: plate.variant.variantId,
+          type: MovementType.outIssue,
+          quantity: 1,
+          party: ramesh,
+          referenceNo: 'JT-2026-208',
+        ),
+      );
+
+      await settings.completeOnboarding(
+        businessType: BusinessType.company,
+        businessName: 'Jampi Workshop',
+        activeStoreId: st.storeId,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: <ChangeNotifierProvider<ChangeNotifier>>[
+            ChangeNotifierProvider<SettingsController>.value(value: settings),
+            ChangeNotifierProvider<KhataReorderController>.value(value: khata),
+            ChangeNotifierProvider<StoreController>.value(value: storeCtrl),
+          ],
+          child: Consumer<SettingsController>(
+            builder: (_, s, _) => MaterialApp(
+              theme: AppTheme.light(s.accentColor),
+              home: const Scaffold(
+                body: SafeArea(child: ReportsSettingsPage()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Backup, QR Stickers PDF, and redundant Settings tile must NOT appear inside Reports.
+      expect(find.text('Export Full .zip Backup'), findsNothing);
+      expect(find.text('Restore from .zip Backup'), findsNothing);
+      expect(find.text('Rack / Bin QR Stickers PDF'), findsNothing);
+      expect(find.text('Feature Modules (ON / OFF)'), findsNothing);
+
+      // Overview renders KPI summary & PDF exports cleanly.
+      expect(find.text('Reports & Analytics'), findsOneWidget);
+      expect(find.text('6-Month Stock IN vs OUT'), findsOneWidget);
+      expect(find.text('Stock Valuation & Location PDF'), findsOneWidget);
+      expect(find.text('Movement / Issue Challan PDF'), findsOneWidget);
+
+      // Switch to Stock Register view.
+      final stockTab = find.widgetWithText(ChoiceChip, 'Stock Register');
+      await tester.ensureVisible(stockTab);
+      await tester.tap(stockTab);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PLT-OFF1'), findsAtLeastNWidgets(1));
+
+      // Switch to Movements view and verify movement ledger entry + ref.
+      final moveTab = find.widgetWithText(ChoiceChip, 'Movements');
+      await tester.ensureVisible(moveTab);
+      await tester.tap(moveTab);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ramesh'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('JT-2026-208'), findsAtLeastNWidgets(1));
+
+      // Switch to Offcuts view.
+      final offcutsTab = find.widgetWithText(ChoiceChip, 'Offcuts');
+      await tester.ensureVisible(offcutsTab);
+      await tester.tap(offcutsTab);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('120 x 80 x 20 mm'), findsOneWidget);
+
+      // Switch to Alerts & Khata view and verify low-stock + party pending items.
+      final alertsTab = find.widgetWithText(ChoiceChip, 'Alerts & Khata');
+      await tester.ensureVisible(alertsTab);
+      await tester.tap(alertsTab);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Low & Out-of-Stock Alerts'), findsOneWidget);
+      expect(
+        find.textContaining('Party & Worker Khata Summary'),
+        findsOneWidget,
+      );
+      expect(find.text('Ramesh'), findsOneWidget);
+
+      // Turning Offcut Tracking OFF hides Offcuts pill & falls back to Overview cleanly.
+      await tester.ensureVisible(offcutsTab);
+      await tester.tap(offcutsTab);
+      await tester.pumpAndSettle();
+      await settings.setFeatureFlag('enableOffcutTracking', false);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ChoiceChip, 'Offcuts'), findsNothing);
+      expect(find.text('6-Month Stock IN vs OUT'), findsOneWidget);
     },
   );
 }

@@ -262,10 +262,36 @@ class AppStrings {
   String get shareWhatsApp => hindi ? 'WhatsApp शेयर' : 'Share WhatsApp';
 
   // Reports & Settings
-  String get reportsTitle => hindi ? 'रिपोर्ट व विश्लेषण' : 'Reports & Backup';
+  String get reportsTitle =>
+      hindi ? 'रिपोर्ट व विश्लेषण' : 'Reports & Analytics';
   String get reportsSubtitle => hindi
-      ? 'स्टॉक चाल, PDF चालान, QR स्टिकर और बैकअप'
-      : 'Movement Charts, PDF Reports, QR Stickers & Backups';
+      ? 'स्टॉक रजिस्टर, आवक-निकासी, कट पीस व खाता विश्लेषण'
+      : 'Stock Register, Movements, Offcuts & Khata';
+  String get reportRangeToday => hindi ? 'आज' : 'Today';
+  String get reportRange7d => hindi ? '7 दिन' : '7 Days';
+  String get reportRange30d => hindi ? '30 दिन' : '30 Days';
+  String get reportRangeAll => hindi ? 'सभी समय' : 'All Time';
+  String get reportTabOverview => hindi ? 'सारांश' : 'Overview';
+  String get reportTabStock => hindi ? 'स्टॉक रजिस्टर' : 'Stock Register';
+  String get reportTabMovements => hindi ? 'आवक-निकासी' : 'Movements';
+  String get reportTabOffcuts => hindi ? 'बचे कट पीस' : 'Offcuts';
+  String get reportTabAlertsKhata => hindi ? 'अलर्ट व खाता' : 'Alerts & Khata';
+  String get reportPeriodInLabel => hindi ? 'आवक (IN)' : 'Period IN';
+  String get reportPeriodOutLabel => hindi ? 'निकासी (OUT)' : 'Period OUT';
+  String get reportEntriesLabel => hindi ? 'कुल एंट्री' : 'Entries';
+  String get reportNoDataMsg => hindi
+      ? 'इस फ़िल्टर में कोई रिकॉर्ड नहीं मिला'
+      : 'No records for this filter';
+  String get reportAlertsHeader =>
+      hindi ? 'कम स्टॉक व खत्म अलर्ट' : 'Low & Out-of-Stock Alerts';
+  String get reportKhataHeader =>
+      hindi ? 'पार्टी / कारीगर बकाया सारांश' : 'Party & Worker Khata Summary';
+  String get reportShowAllCatsBtn =>
+      hindi ? 'सभी कैटेगरी देखें' : 'Show All Categories';
+  String get reportShowLessCatsBtn =>
+      hindi ? 'कम कैटेगरी दिखाएं' : 'Show Top 6';
+  String get reportShowUsedOffcuts =>
+      hindi ? 'खत्म हो चुके भी दिखाएं' : 'Show Used (0 Qty)';
   String get stockChartTitle =>
       hindi ? 'पिछले 6 महीने (IN बनाम OUT)' : '6-Month Stock IN vs OUT';
   String get categoryChartTitle =>

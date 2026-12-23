@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/i18n/app_strings.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
@@ -14,6 +15,7 @@ import 'package:smart_organizer/features/stock/data/godown_store.dart';
 import 'package:smart_organizer/features/stock/data/storage_rack.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 import 'package:smart_organizer/features/stock/widgets/item_detail_sheet.dart';
+import 'package:smart_organizer/services/pdf_report_service.dart';
 
 /// Builds a concise localized summary line for [store] respecting hierarchy settings.
 String formatStoreSummary(
@@ -168,6 +170,15 @@ class SelectedStoreSection extends StatelessWidget {
                             : strings.offlineSnapshotTab,
                       ),
                     ),
+                  if (settings.enableQrScanner &&
+                      settings.enableLocationsHierarchy &&
+                      settings.enablePdfReports &&
+                      storeCtrl.binsForStore(store.storeId).isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => _exportStoreQrStickers(context, strings),
+                      icon: const Icon(LucideIcons.printer, size: 15),
+                      label: Text(strings.qrStickersPdfTitle),
+                    ),
                   if (canArchive)
                     OutlinedButton.icon(
                       onPressed: onArchive,
@@ -258,6 +269,31 @@ class SelectedStoreSection extends StatelessWidget {
           _buildRacksBody(context, strings),
       ],
     );
+  }
+
+  Future<void> _exportStoreQrStickers(
+    BuildContext context,
+    AppStrings strings,
+  ) async {
+    try {
+      final tmp = await getTemporaryDirectory();
+      final racks = storeCtrl.racksForStore(store.storeId);
+      final bins = storeCtrl.binsForStore(store.storeId);
+      final file = await PdfReportService.generateQrStickersPdf(
+        outDirPath: tmp.path,
+        storeName: store.name,
+        bins: bins,
+        racksById: <String, StorageRack>{for (final r in racks) r.rackId: r},
+      );
+      await PdfReportService.sharePdf(
+        file,
+        title: 'Smart Organizer - ${store.name} QR Stickers',
+      );
+    } catch (_) {
+      if (context.mounted) {
+        AppToast.show(context, strings.pdfExportFailed, isError: true);
+      }
+    }
   }
 
   Widget _buildRacksBody(BuildContext context, AppStrings strings) {

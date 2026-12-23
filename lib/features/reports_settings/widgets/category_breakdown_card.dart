@@ -18,7 +18,7 @@ class _CategoryStat {
 }
 
 /// Breakdown card summarizing items, quantity, and valuation by material category.
-class CategoryBreakdownCard extends StatelessWidget {
+class CategoryBreakdownCard extends StatefulWidget {
   const CategoryBreakdownCard({
     super.key,
     required this.items,
@@ -37,26 +37,34 @@ class CategoryBreakdownCard extends StatelessWidget {
   final bool showPricing;
 
   @override
+  State<CategoryBreakdownCard> createState() => _CategoryBreakdownCardState();
+}
+
+class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
+  bool _showAll = false;
+
+  @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final scheme = context.colors;
+    final strings = widget.strings;
 
     final catById = <String, MaterialCategory>{
-      for (final c in categories) c.categoryId: c,
+      for (final c in widget.categories) c.categoryId: c,
     };
     final itemCat = <String, String>{
-      for (final i in items) i.itemId: i.categoryId,
+      for (final i in widget.items) i.itemId: i.categoryId,
     };
     final stats = <String, _CategoryStat>{};
 
-    for (final item in items) {
+    for (final item in widget.items) {
       final cat = catById[item.categoryId];
       final label = cat != null ? strings.categoryName(cat) : item.categoryId;
       stats
           .putIfAbsent(item.categoryId, () => _CategoryStat(label))
           .itemCount++;
     }
-    for (final v in variants) {
+    for (final v in widget.variants) {
       final cid = itemCat[v.itemId] ?? 'general';
       final cat = catById[cid];
       final label = cat != null ? strings.categoryName(cat) : cid;
@@ -70,6 +78,7 @@ class CategoryBreakdownCard extends StatelessWidget {
     final maxItems = rows.isEmpty
         ? 1
         : rows.map((r) => r.itemCount).reduce((a, b) => a > b ? a : b);
+    final visibleRows = _showAll ? rows : rows.take(6);
 
     return ExpressCard(
       padding: const EdgeInsets.all(15),
@@ -92,8 +101,8 @@ class CategoryBreakdownCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (rows.isEmpty)
             Text(strings.none, style: TextStyle(color: tokens.muted))
-          else
-            for (final row in rows.take(6))
+          else ...<Widget>[
+            for (final row in visibleRows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Column(
@@ -111,8 +120,8 @@ class CategoryBreakdownCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${row.itemCount} ${strings.statItems}'
-                          '${showPricing ? ' • $currencySymbol${AppFormatters.formatNumber(row.totalValue)}' : ' • ${AppFormatters.formatNumber(row.totalQty)}'}',
+                          '${row.itemCount} ${strings.statItems} • ${AppFormatters.formatNumber(row.totalQty)}'
+                          '${widget.showPricing ? ' • ${widget.currencySymbol}${AppFormatters.formatNumber(row.totalValue)}' : ''}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -137,6 +146,19 @@ class CategoryBreakdownCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (rows.length > 6)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _showAll = !_showAll),
+                  child: Text(
+                    _showAll
+                        ? strings.reportShowLessCatsBtn
+                        : '${strings.reportShowAllCatsBtn} (${rows.length})',
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

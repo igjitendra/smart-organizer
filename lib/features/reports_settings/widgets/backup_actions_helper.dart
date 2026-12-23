@@ -6,7 +6,7 @@ import 'package:smart_organizer/features/reports_settings/state/settings_control
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 import 'package:smart_organizer/services/backup_service.dart';
 
-/// Shared `.zip` backup export and restore handlers used by both [SettingsPage] and [ReportsSettingsPage].
+/// Shared `.zip` backup export and restore handlers used by [SettingsPage].
 abstract final class BackupActionsHelper {
   /// Exports a full `.zip` backup and shares it, managing busy state and toast feedback.
   static Future<void> exportZip(
