@@ -279,6 +279,79 @@ void main() {
         'v-large',
       ]);
     });
+
+    test('sorts mixed 1D/2D/3D and dimensionless variants transitively with no required dims', () {
+      // Specifically exercises the former A < B < C < A cycle:
+      // 1D large measure ('A'), 1D small measure ('C'), 2D ('B'), plus 3D and null-measure.
+      const v1dLarge = SizeVariant(
+        variantId: 'v-1d-large',
+        itemId: 'i-1',
+        storeId: 's-1',
+        label: 'Alpha 1D',
+        length: 500,
+        dimensionUnit: DimensionUnit.mm,
+        quantity: 1,
+        stage: MaterialStage.offcut,
+      );
+      const v1dSmall = SizeVariant(
+        variantId: 'v-1d-small',
+        itemId: 'i-1',
+        storeId: 's-1',
+        label: 'Charlie 1D',
+        length: 100,
+        dimensionUnit: DimensionUnit.mm,
+        quantity: 1,
+        stage: MaterialStage.offcut,
+      );
+      const v2d = SizeVariant(
+        variantId: 'v-2d',
+        itemId: 'i-1',
+        storeId: 's-1',
+        label: 'Bravo 2D',
+        length: 200,
+        width: 150,
+        dimensionUnit: DimensionUnit.mm,
+        quantity: 1,
+        stage: MaterialStage.offcut,
+      );
+      const v3d = SizeVariant(
+        variantId: 'v-3d',
+        itemId: 'i-1',
+        storeId: 's-1',
+        label: 'Delta 3D',
+        length: 120,
+        width: 80,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        quantity: 1,
+        stage: MaterialStage.offcut,
+      );
+      const vNoDim = SizeVariant(
+        variantId: 'v-nodim',
+        itemId: 'i-1',
+        storeId: 's-1',
+        label: 'Aaron NoDim',
+        quantity: 1,
+        stage: MaterialStage.offcut,
+      );
+
+      const expectedOrder = <String>[
+        'v-1d-small',
+        'v-1d-large',
+        'v-2d',
+        'v-3d',
+        'v-nodim',
+      ];
+      final permutations = <List<SizeVariant>>[
+        const <SizeVariant>[v1dLarge, v2d, v1dSmall, v3d, vNoDim],
+        const <SizeVariant>[vNoDim, v3d, v1dSmall, v2d, v1dLarge],
+        const <SizeVariant>[v2d, v1dLarge, v3d, vNoDim, v1dSmall],
+      ];
+      for (final input in permutations) {
+        final sorted = StockFitCalculator.findFittingVariants(variants: input);
+        expect(sorted.map((v) => v.variantId).toList(), expectedOrder);
+      }
+    });
   });
 
   group('StockFitCalculator.matchesSearchQuery', () {
@@ -373,5 +446,51 @@ void main() {
         );
       },
     );
+
+    test('matches comma-grouped dimensions >= 1,000 across plain, x, and grouped queries', () {
+      const plateItem = MaterialItem(
+        itemId: 'i-ms',
+        storeId: 's-1',
+        name: 'MS Plate',
+      );
+      const fullPlate = SizeVariant(
+        variantId: 'v-1000',
+        itemId: 'i-ms',
+        storeId: 's-1',
+        label: 'Full Plate',
+        length: 1000,
+        width: 500,
+        thickness: 20,
+        dimensionUnit: DimensionUnit.mm,
+        quantity: 2,
+        stage: MaterialStage.fullRaw,
+      );
+
+      expect(fullPlate.formattedDimensions, '1,000 x 500 x 20 mm');
+      expect(
+        StockFitCalculator.matchesSearchQuery(
+          query: '1000 500',
+          item: plateItem,
+          variant: fullPlate,
+        ),
+        isTrue,
+      );
+      expect(
+        StockFitCalculator.matchesSearchQuery(
+          query: '1000x500',
+          item: plateItem,
+          variant: fullPlate,
+        ),
+        isTrue,
+      );
+      expect(
+        StockFitCalculator.matchesSearchQuery(
+          query: '1,000 500',
+          item: plateItem,
+          variant: fullPlate,
+        ),
+        isTrue,
+      );
+    });
   });
 }

@@ -12,6 +12,7 @@ abstract final class StockFitCalculator {
     r'[\s\u00D7,]+|(?<=\d)[xX](?=\d)',
   );
   static final RegExp _hyphenOrUnderscore = RegExp(r'[-_]');
+  static final RegExp _digitComma = RegExp(r'(?<=\d),(?=\d)');
 
   /// Converts a positive finite dimension in [unit] to millimeters, or returns `null`.
   static double? toMillimeters(double? value, DimensionUnit unit) {
@@ -117,13 +118,17 @@ abstract final class StockFitCalculator {
         if (byDimDiff != 0) return byDimDiff;
       }
 
-      if (a.dimCount == b.dimCount && a.measure != null && b.measure != null) {
+      final byMeasurePresent = (a.measure != null ? 0 : 1).compareTo(
+        b.measure != null ? 0 : 1,
+      );
+      if (byMeasurePresent != 0) return byMeasurePresent;
+
+      final byDimCount = a.dimCount.compareTo(b.dimCount);
+      if (byDimCount != 0) return byDimCount;
+
+      if (a.measure != null && b.measure != null) {
         final byMeasure = a.measure!.compareTo(b.measure!);
         if (byMeasure != 0) return byMeasure;
-      } else if (a.measure != null && b.measure == null) {
-        return -1;
-      } else if (a.measure == null && b.measure != null) {
-        return 1;
       }
 
       final byLabel = a.variant.label.toLowerCase().compareTo(
@@ -164,26 +169,29 @@ abstract final class StockFitCalculator {
     ];
 
     final haystackRaw = parts.join(' ').toLowerCase();
-    final haystackNoHyphen = haystackRaw.replaceAll(_hyphenOrUnderscore, '');
+    final haystackNormalized = haystackRaw
+        .replaceAll(_digitComma, '')
+        .replaceAll(_hyphenOrUnderscore, '');
+    final normalizedQuery = trimmed.replaceAll(_digitComma, '');
 
-    final tokens = trimmed
+    final tokens = normalizedQuery
         .split(_tokenSeparator)
         .map((t) => t.trim())
         .where((t) => t.isNotEmpty)
         .toList(growable: false);
     if (tokens.isEmpty) {
       return haystackRaw.contains(trimmed) ||
-          haystackNoHyphen.contains(
-            trimmed.replaceAll(_hyphenOrUnderscore, ''),
+          haystackNormalized.contains(
+            normalizedQuery.replaceAll(_hyphenOrUnderscore, ''),
           );
     }
 
     for (final token in tokens) {
-      final tokenNoHyphen = token.replaceAll(_hyphenOrUnderscore, '');
+      final tokenNormalized = token.replaceAll(_hyphenOrUnderscore, '');
       final hit =
           haystackRaw.contains(token) ||
-          (tokenNoHyphen.isNotEmpty &&
-              haystackNoHyphen.contains(tokenNoHyphen));
+          (tokenNormalized.isNotEmpty &&
+              haystackNormalized.contains(tokenNormalized));
       if (!hit) return false;
     }
     return true;

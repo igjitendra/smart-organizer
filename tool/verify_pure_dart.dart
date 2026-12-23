@@ -2388,4 +2388,120 @@ Future<void> _verifyTask4Sync() async {
     ),
     'StockFitCalculator.matchesSearchQuery(negative)',
   );
+
+  // Fix Round 1 regressions:
+  // 1) Transitive comparator across mixed 1D/2D/3D/dimensionless variants when no dims requested
+  const mix1dLarge = SizeVariant(
+    variantId: 'mix-1d-large',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: 'Alpha 1D',
+    length: 500,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const mix1dSmall = SizeVariant(
+    variantId: 'mix-1d-small',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: 'Charlie 1D',
+    length: 100,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const mix2d = SizeVariant(
+    variantId: 'mix-2d',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: 'Bravo 2D',
+    length: 200,
+    width: 150,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const mix3d = SizeVariant(
+    variantId: 'mix-3d',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: 'Delta 3D',
+    length: 120,
+    width: 80,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const mixNoDim = SizeVariant(
+    variantId: 'mix-nodim',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: 'Aaron NoDim',
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const expectedMixOrder = 'mix-1d-small,mix-1d-large,mix-2d,mix-3d,mix-nodim';
+  for (final perm in <List<SizeVariant>>[
+    const <SizeVariant>[mix1dLarge, mix2d, mix1dSmall, mix3d, mixNoDim],
+    const <SizeVariant>[mixNoDim, mix3d, mix1dSmall, mix2d, mix1dLarge],
+    const <SizeVariant>[mix2d, mix1dLarge, mix3d, mixNoDim, mix1dSmall],
+  ]) {
+    _expectEqual(
+      StockFitCalculator.findFittingVariants(variants: perm)
+          .map((v) => v.variantId)
+          .join(','),
+      expectedMixOrder,
+      'StockFitCalculator.findFittingVariants.mixedDimsTransitive',
+    );
+  }
+
+  // 2) Comma-grouped dimensions >= 1,000 match ungrouped and grouped queries
+  const plateItem = MaterialItem(
+    itemId: 'i-ms',
+    storeId: 's-1',
+    name: 'MS Plate',
+  );
+  const fullPlateVariant = SizeVariant(
+    variantId: 'v-1000',
+    itemId: 'i-ms',
+    storeId: 's-1',
+    label: 'Full Plate',
+    length: 1000,
+    width: 500,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 2,
+    stage: MaterialStage.fullRaw,
+  );
+  _expectEqual(
+    fullPlateVariant.formattedDimensions,
+    '1,000 x 500 x 20 mm',
+    'fullPlateVariant.formattedDimensions',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: '1000 500',
+      item: plateItem,
+      variant: fullPlateVariant,
+    ),
+    'StockFitCalculator.matchesSearchQuery(1000 500)',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: '1000x500',
+      item: plateItem,
+      variant: fullPlateVariant,
+    ),
+    'StockFitCalculator.matchesSearchQuery(1000x500)',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: '1,000 500',
+      item: plateItem,
+      variant: fullPlateVariant,
+    ),
+    'StockFitCalculator.matchesSearchQuery(1,000 500)',
+  );
 }
