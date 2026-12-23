@@ -1,28 +1,24 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
-import 'package:smart_organizer/core/i18n/app_strings.dart';
 import 'package:smart_organizer/core/motion/express_motion.dart';
 import 'package:smart_organizer/core/utils/date_utils.dart';
-import 'package:smart_organizer/core/utils/formatters.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
-import 'package:smart_organizer/core/widgets/photo_viewer_page.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
-import 'package:smart_organizer/features/stock/data/material_item.dart';
 import 'package:smart_organizer/features/stock/data/size_variant.dart';
 import 'package:smart_organizer/features/stock/data/stock_movement.dart';
+import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 import 'package:smart_organizer/features/stock/state/store_controller.dart';
 import 'package:smart_organizer/features/stock/widgets/add_edit_item_sheet.dart';
 import 'package:smart_organizer/features/stock/widgets/item_detail_sheet.dart';
+import 'package:smart_organizer/features/stock/widgets/material_item_card.dart';
+import 'package:smart_organizer/features/stock/widgets/stock_filter_sheet.dart';
 import 'package:smart_organizer/features/stock/widgets/stock_movement_sheet.dart';
 import 'package:smart_organizer/features/stock/widgets/stock_summary_card.dart';
 
-enum _StockFilter { all, lowStock, outOfStock, photos }
-
-/// Primary Stock tab with Company/Shop store switcher, live search, quick IN/OUT/Transfer strip, and variant cards.
+/// Primary Stock tab with location switcher, KPI summary filtering, quick actions,
+/// search + [StockFilterSheet], and [MaterialItemCard] list.
 class StockHomePage extends StatefulWidget {
   const StockHomePage({super.key, this.onScanQr, this.onOpenSettings});
 
@@ -35,8 +31,13 @@ class StockHomePage extends StatefulWidget {
 
 class _StockHomePageState extends State<StockHomePage> {
   final TextEditingController _searchCtrl = TextEditingController();
-  _StockFilter _filter = _StockFilter.all;
-  String? _selectedCategoryId;
+  StockFilterStatus _status = StockFilterStatus.all;
+  String _categoryId = '';
+  MaterialStage? _stage;
+  double? _reqLength;
+  double? _reqWidth;
+  double? _reqThickness;
+  DimensionUnit? _fitDimUnit;
 
   @override
   void dispose() {
@@ -44,13 +45,49 @@ class _StockHomePageState extends State<StockHomePage> {
     super.dispose();
   }
 
+  void _clearFilters(SettingsController settings) => setState(() {
+    _status = StockFilterStatus.all;
+    _categoryId = '';
+    _stage = null;
+    _reqLength = null;
+    _reqWidth = null;
+    _reqThickness = null;
+    _fitDimUnit = settings.defaultDimensionUnit;
+  });
+
+  Future<void> _openFilterSheet(SettingsController s) async {
+    final r = await StockFilterSheet.show(
+      context,
+      initialStatus: _status,
+      initialCategoryId: _categoryId,
+      initialStage: _stage,
+      initialReqLength: _reqLength,
+      initialReqWidth: _reqWidth,
+      initialReqThickness: _reqThickness,
+      initialFitDimUnit: _fitDimUnit ?? s.defaultDimensionUnit,
+    );
+    if (r == null || !mounted) return;
+    setState(() {
+      _status = r.status;
+      _categoryId = r.categoryId;
+      _stage = r.stage;
+      _reqLength = r.reqLength;
+      _reqWidth = r.reqWidth;
+      _reqThickness = r.reqThickness;
+      _fitDimUnit = r.fitDimUnit;
+    });
+  }
+
   Future<void> _pickActiveLocation(
     BuildContext context,
     SettingsController settings,
     StoreController storeCtrl,
   ) async {
-    final strings = settings.strings;
     final activeStores = storeCtrl.activeStores;
+    final strings = settings.strings;
+    Widget? checkIf(bool selected, BuildContext c) => selected
+        ? Icon(LucideIcons.check, size: 18, color: c.colors.primary)
+        : null;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -70,36 +107,23 @@ class _StockHomePageState extends State<StockHomePage> {
                   icon: LucideIcons.layers,
                   title: strings.allLocationsLabel,
                   subtitle: '${activeStores.length}',
-                  trailing: settings.isAllLocationsSelected
-                      ? Icon(
-                          LucideIcons.check,
-                          size: 18,
-                          color: ctx.colors.primary,
-                        )
-                      : null,
-                  onTap: () {
-                    settings.setActiveStoreId(
-                      SettingsController.allLocationsId,
-                    );
-                    Navigator.of(ctx).pop();
-                  },
+                  trailing: checkIf(settings.isAllLocationsSelected, ctx),
+                  onTap: () => _selectStore(
+                    ctx,
+                    settings,
+                    SettingsController.allLocationsId,
+                  ),
                 ),
-                for (final store in activeStores)
+                for (final st in activeStores)
                   ExpressGroupTile(
                     icon: LucideIcons.warehouse,
-                    title: store.name,
-                    subtitle: store.code,
-                    trailing: settings.activeStoreId == store.storeId
-                        ? Icon(
-                            LucideIcons.check,
-                            size: 18,
-                            color: ctx.colors.primary,
-                          )
-                        : null,
-                    onTap: () {
-                      settings.setActiveStoreId(store.storeId);
-                      Navigator.of(ctx).pop();
-                    },
+                    title: st.name,
+                    subtitle: st.code,
+                    trailing: checkIf(
+                      settings.activeStoreId == st.storeId,
+                      ctx,
+                    ),
+                    onTap: () => _selectStore(ctx, settings, st.storeId),
                   ),
               ],
             ),
@@ -108,6 +132,45 @@ class _StockHomePageState extends State<StockHomePage> {
       ),
     );
   }
+
+  void _selectStore(BuildContext ctx, SettingsController s, String id) {
+    s.setActiveStoreId(id);
+    Navigator.of(ctx).pop();
+  }
+
+  void _openQuickMove(
+    BuildContext context,
+    FilteredStockEntry entry,
+    MovementType type,
+  ) {
+    if (entry.variants.isEmpty) return;
+    StockMovementSheet.show(
+      context,
+      initialType: type,
+      item: entry.item,
+      variant: entry.variants.first,
+    );
+  }
+
+  Widget _iconTile(
+    IconData icon,
+    VoidCallback onTap,
+    AppTokens tokens,
+    ColorScheme scheme,
+  ) => ExpressSquish(
+    haptic: true,
+    onTap: onTap,
+    child: Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: tokens.cardBorder),
+      ),
+      child: Icon(icon, size: 20, color: scheme.onSurface),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -121,48 +184,37 @@ class _StockHomePageState extends State<StockHomePage> {
     final activeStore = scopeId == StoreController.allLocationsId
         ? null
         : storeCtrl.storeById(scopeId);
-    final locationChipLabel = activeStore != null
+    final locationLabel = activeStore != null
         ? '${activeStore.name} (${activeStore.code})'
         : strings.allLocationsLabel;
-
-    final allScopedItems = storeCtrl.itemsForScope(scopeId);
-    final scopedVariants = storeCtrl.variantsForScope(scopeId);
-    final lowVariants = storeCtrl.lowStockVariantsForScope(scopeId);
     final todayKey = AppDateUtils.dayKey(DateTime.now());
     final todayMoves = storeCtrl
         .movementsForScope(scopeId)
         .where((m) => m.dateKey == todayKey)
         .length;
-
-    final searchedItems = storeCtrl.searchItems(
-      activeStoreId: scopeId,
+    final filtered = applyStockFilters(
+      storeCtrl: storeCtrl,
+      settings: settings,
+      scopeId: scopeId,
       query: _searchCtrl.text,
+      status: _status,
+      categoryId: _categoryId,
+      stage: _stage,
+      reqLength: _reqLength,
+      reqWidth: _reqWidth,
+      reqThickness: _reqThickness,
+      fitDimUnit: _fitDimUnit ?? settings.defaultDimensionUnit,
     );
-
-    final filteredItems = searchedItems
-        .where((item) {
-          if (_selectedCategoryId != null &&
-              item.categoryId != _selectedCategoryId) {
-            return false;
-          }
-          final itemVariants = storeCtrl.variantsForItem(item.itemId);
-          return switch (_filter) {
-            _StockFilter.all => true,
-            _StockFilter.lowStock => itemVariants.any((v) => v.isLowStock),
-            _StockFilter.outOfStock => itemVariants.any((v) => v.isOutOfStock),
-            _StockFilter.photos => item.photoPaths.isNotEmpty,
-          };
-        })
-        .toList(growable: false);
-
-    final headerTitle = settings.companyName.isNotEmpty
+    final hasFilters = filtered.activeLabels.isNotEmpty;
+    final entries = filtered.entries;
+    final title = settings.companyName.isNotEmpty
         ? settings.companyName
         : strings.appTitle;
 
     return CustomScrollView(
       slivers: <Widget>[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           sliver: SliverList.list(
             children: <Widget>[
               Row(
@@ -172,7 +224,7 @@ class _StockHomePageState extends State<StockHomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          headerTitle,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -206,7 +258,7 @@ class _StockHomePageState extends State<StockHomePage> {
                                 const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
-                                    locationChipLabel,
+                                    locationLabel,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -232,65 +284,46 @@ class _StockHomePageState extends State<StockHomePage> {
                   if (settings.enableQrScanner &&
                       widget.onScanQr != null) ...<Widget>[
                     const SizedBox(width: 8),
-                    ExpressSquish(
-                      haptic: true,
-                      onTap: widget.onScanQr,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: tokens.cardBorder),
-                        ),
-                        child: Icon(
-                          LucideIcons.qrCode,
-                          size: 20,
-                          color: scheme.onSurface,
-                        ),
-                      ),
+                    _iconTile(
+                      LucideIcons.qrCode,
+                      widget.onScanQr!,
+                      tokens,
+                      scheme,
                     ),
                   ],
                   if (widget.onOpenSettings != null) ...<Widget>[
                     const SizedBox(width: 8),
-                    ExpressSquish(
-                      haptic: true,
-                      onTap: widget.onOpenSettings,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: tokens.cardBorder),
-                        ),
-                        child: Icon(
-                          LucideIcons.settings,
-                          size: 20,
-                          color: scheme.onSurface,
-                        ),
-                      ),
+                    _iconTile(
+                      LucideIcons.settings,
+                      widget.onOpenSettings!,
+                      tokens,
+                      scheme,
                     ),
                   ],
                 ],
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: strings.searchHint,
-                  prefixIcon: const Icon(LucideIcons.search, size: 18),
-                  suffixIcon: _searchCtrl.text.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() {});
-                          },
-                          icon: const Icon(LucideIcons.x, size: 16),
-                        ),
-                ),
+              StockSummaryCard(
+                strings: strings,
+                currencySymbol: settings.currencySymbol,
+                itemCount: storeCtrl.itemsForScope(scopeId).length,
+                variantCount: storeCtrl.variantsForScope(scopeId).length,
+                lowStockCount: storeCtrl
+                    .lowStockVariantsForScope(scopeId)
+                    .length,
+                todayMovesCount: todayMoves,
+                totalValuation: storeCtrl.totalValuationForScope(scopeId),
+                showVariants: settings.enableSizeVariants,
+                showLowStock: settings.enableReorderChecklist,
+                showValuation: settings.enablePricingValuation,
+                lowStockFilterActive:
+                    filtered.effectiveStatus == StockFilterStatus.lowStock,
+                onLowStockTap: () => setState(() {
+                  _status =
+                      filtered.effectiveStatus == StockFilterStatus.lowStock
+                      ? StockFilterStatus.all
+                      : StockFilterStatus.lowStock;
+                }),
               ),
               const SizedBox(height: 12),
               SingleChildScrollView(
@@ -322,6 +355,12 @@ class _StockHomePageState extends State<StockHomePage> {
                       icon: const Icon(LucideIcons.arrowUpRight, size: 16),
                       label: Text(strings.stockOutBtn),
                     ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => AddEditItemSheet.show(context),
+                      icon: const Icon(LucideIcons.plus, size: 16),
+                      label: Text(strings.newItemBtn),
+                    ),
                     if (settings.enableLocationsHierarchy ||
                         storeCtrl.activeStores.length > 1) ...<Widget>[
                       const SizedBox(width: 8),
@@ -334,380 +373,178 @@ class _StockHomePageState extends State<StockHomePage> {
                         label: Text(strings.transferBtn),
                       ),
                     ],
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => AddEditItemSheet.show(context),
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: Text(strings.newItemBtn),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
-              StockSummaryCard(
-                strings: strings,
-                currencySymbol: settings.currencySymbol,
-                itemCount: allScopedItems.length,
-                variantCount: scopedVariants.length,
-                lowStockCount: lowVariants.length,
-                todayMovesCount: todayMoves,
-                totalValuation: storeCtrl.totalValuationForScope(scopeId),
-                showLowStock: settings.enableReorderChecklist,
-                showValuation: settings.enablePricingValuation,
-                lowStockFilterActive: _filter == _StockFilter.lowStock,
-                onTapLowStock: () => setState(() {
-                  _filter = _filter == _StockFilter.lowStock
-                      ? _StockFilter.all
-                      : _StockFilter.lowStock;
-                }),
-              ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    ChoiceChip(
-                      selected: _filter == _StockFilter.all,
-                      label: Text(strings.filterAll),
-                      onSelected: (_) =>
-                          setState(() => _filter = _StockFilter.all),
-                    ),
-                    if (settings.enableReorderChecklist) ...<Widget>[
-                      const SizedBox(width: 6),
-                      ChoiceChip(
-                        selected: _filter == _StockFilter.lowStock,
-                        label: Text(strings.filterLowStock),
-                        onSelected: (_) =>
-                            setState(() => _filter = _StockFilter.lowStock),
-                      ),
-                    ],
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      selected: _filter == _StockFilter.outOfStock,
-                      label: Text(strings.filterOutStock),
-                      onSelected: (_) =>
-                          setState(() => _filter = _StockFilter.outOfStock),
-                    ),
-                    if (settings.enablePhotoProofs) ...<Widget>[
-                      const SizedBox(width: 6),
-                      ChoiceChip(
-                        selected: _filter == _StockFilter.photos,
-                        label: Text(strings.filterPhotos),
-                        onSelected: (_) =>
-                            setState(() => _filter = _StockFilter.photos),
-                      ),
-                    ],
-                    const SizedBox(width: 6),
-                    DropdownButton<String?>(
-                      value: _selectedCategoryId,
-                      underline: const SizedBox.shrink(),
-                      hint: Text(strings.filterCategory),
-                      items: <DropdownMenuItem<String?>>[
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(strings.all),
-                        ),
-                        for (final cat in storeCtrl.categories)
-                          DropdownMenuItem<String?>(
-                            value: cat.categoryId,
-                            child: Text(strings.categoryName(cat)),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _selectedCategoryId = v),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (filteredItems.isEmpty)
-                ExpressCard(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: <Widget>[
-                      Icon(
-                        LucideIcons.packageOpen,
-                        size: 38,
-                        color: tokens.muted,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        strings.emptyStockTitle,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        strings.emptyStockDesc,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12.5, color: tokens.muted),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                for (var i = 0; i < filteredItems.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _MaterialItemCard(item: filteredItems[i]),
-                  ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MaterialItemCard extends StatelessWidget {
-  const _MaterialItemCard({required this.item});
-
-  final MaterialItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = context.watch<SettingsController>();
-    final storeCtrl = context.watch<StoreController>();
-    final strings = settings.strings;
-    final tokens = context.tokens;
-    final scheme = context.colors;
-
-    final variants = storeCtrl.variantsForItem(item.itemId);
-    final store = storeCtrl.storeById(item.storeId);
-    final category = storeCtrl.categoryById(item.categoryId);
-    final totalQty = storeCtrl.totalQuantityForItem(item.itemId);
-    final firstUnit = variants.isNotEmpty
-        ? strings.unitLabel(variants.first.unit, variants.first.customUnitLabel)
-        : '';
-
-    return ExpressCard(
-      padding: EdgeInsets.all(settings.compactView ? 12 : 14),
-      onTap: () => ItemDetailSheet.show(context, itemId: item.itemId),
-      haptic: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (settings.enablePhotoProofs &&
-                  item.photoPaths.isNotEmpty) ...<Widget>[
-                GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PhotoViewerPage(
-                        filePath: item.photoPaths.first,
-                        title: item.name,
-                      ),
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      File(item.photoPaths.first),
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 48,
-                        height: 48,
-                        color: scheme.surfaceContainerHigh,
-                        child: Icon(
-                          LucideIcons.package,
-                          size: 20,
-                          color: tokens.muted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      item.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: <Widget>[
-                        if (settings.isAllLocationsSelected && store != null)
-                          Text(
-                            store.code,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        if (category != null)
-                          Text(
-                            strings.categoryName(category),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.muted,
-                            ),
-                          ),
-                        if (item.brandOrGrade.isNotEmpty)
-                          Text(
-                            item.brandOrGrade,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: tokens.muted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
                 children: <Widget>[
-                  Text(
-                    AppFormatters.formatQty(totalQty, firstUnit),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: totalQty <= 0.0001
-                          ? tokens.outOfStock
-                          : scheme.onSurface,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: strings.searchHint,
+                        prefixIcon: const Icon(LucideIcons.search, size: 18),
+                        suffixIcon: _searchCtrl.text.isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: () => setState(_searchCtrl.clear),
+                                icon: const Icon(LucideIcons.x, size: 16),
+                              ),
+                      ),
                     ),
                   ),
-                  if (!settings.compactView && variants.isNotEmpty)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          onPressed: () => StockMovementSheet.show(
-                            context,
-                            initialType: MovementType.inPurchase,
-                            item: item,
-                            variant: variants.first,
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: strings.filtersTitle,
+                    child: ExpressSquish(
+                      haptic: true,
+                      onTap: () => _openFilterSheet(settings),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: hasFilters
+                                  ? scheme.primary.withValues(alpha: 0.14)
+                                  : scheme.surfaceContainer,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: hasFilters
+                                    ? scheme.primary
+                                    : tokens.cardBorder,
+                              ),
+                            ),
+                            child: Icon(
+                              LucideIcons.slidersHorizontal,
+                              size: 19,
+                              color: hasFilters
+                                  ? scheme.primary
+                                  : scheme.onSurface,
+                            ),
                           ),
-                          icon: Icon(
-                            LucideIcons.circlePlus,
-                            size: 19,
-                            color: tokens.inStock,
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          onPressed: () => StockMovementSheet.show(
-                            context,
-                            initialType: MovementType.outIssue,
-                            item: item,
-                            variant: variants.first,
-                          ),
-                          icon: Icon(
-                            LucideIcons.circleMinus,
-                            size: 19,
-                            color: tokens.lowStock,
-                          ),
-                        ),
-                      ],
+                          if (hasFilters)
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
+                  ),
                 ],
               ),
+              if (hasFilters) ...<Widget>[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    for (final label in filtered.activeLabels)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    TextButton(
+                      onPressed: () => _clearFilters(settings),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Text(strings.clearAllLabel),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
-          if (variants.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                for (final v in variants)
-                  _VariantPill(
-                    variant: v,
-                    showSizeLabel: settings.enableSizeVariants,
-                    showLocation: settings.enableLocationsHierarchy,
-                    showLowBadge: settings.enableReorderChecklist,
-                    strings: strings,
-                    storeCtrl: storeCtrl,
-                    tokens: tokens,
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _VariantPill extends StatelessWidget {
-  const _VariantPill({
-    required this.variant,
-    required this.showSizeLabel,
-    required this.showLocation,
-    required this.showLowBadge,
-    required this.strings,
-    required this.storeCtrl,
-    required this.tokens,
-  });
-
-  final SizeVariant variant;
-  final bool showSizeLabel;
-  final bool showLocation;
-  final bool showLowBadge;
-  final AppStrings strings;
-  final StoreController storeCtrl;
-  final AppTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    final bin = (showLocation && variant.binId.isNotEmpty)
-        ? storeCtrl.binById(variant.binId)
-        : null;
-    final unitStr = strings.unitLabel(variant.unit, variant.customUnitLabel);
-    final Color tint;
-    if (variant.isOutOfStock) {
-      tint = tokens.outOfStock;
-    } else if (showLowBadge && variant.isLowStock) {
-      tint = tokens.lowStock;
-    } else {
-      tint = tokens.inStock;
-    }
-
-    final parts = <String>[
-      if (showSizeLabel) variant.label,
-      AppFormatters.formatQty(variant.quantity, unitStr),
-      if (bin != null) bin.binCode,
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tint.withValues(alpha: 0.28)),
-      ),
-      child: Text(
-        parts.join(' · '),
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
-          color: tint,
-          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
         ),
-      ),
+        if (entries.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            sliver: SliverToBoxAdapter(
+              child: ExpressCard(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: <Widget>[
+                    Icon(
+                      LucideIcons.packageOpen,
+                      size: 38,
+                      color: tokens.muted,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      strings.emptyStockTitle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      strings.emptyStockDesc,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: tokens.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            sliver: SliverList.builder(
+              itemCount: entries.length,
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: MaterialItemCard(
+                    item: entry.item,
+                    variants: entry.variants,
+                    store: storeCtrl,
+                    settings: settings,
+                    onTap: () => ItemDetailSheet.show(
+                      context,
+                      itemId: entry.item.itemId,
+                    ),
+                    onQuickIn: () =>
+                        _openQuickMove(context, entry, MovementType.inPurchase),
+                    onQuickOut: () =>
+                        _openQuickMove(context, entry, MovementType.outIssue),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 }

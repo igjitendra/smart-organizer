@@ -16,10 +16,11 @@ class StockSummaryCard extends StatelessWidget {
     required this.lowStockCount,
     required this.todayMovesCount,
     required this.totalValuation,
+    this.showVariants = true,
     required this.showLowStock,
     required this.showValuation,
     required this.lowStockFilterActive,
-    required this.onTapLowStock,
+    this.onLowStockTap,
   });
 
   final AppStrings strings;
@@ -29,10 +30,11 @@ class StockSummaryCard extends StatelessWidget {
   final int lowStockCount;
   final int todayMovesCount;
   final double totalValuation;
+  final bool showVariants;
   final bool showLowStock;
   final bool showValuation;
   final bool lowStockFilterActive;
-  final VoidCallback onTapLowStock;
+  final VoidCallback? onLowStockTap;
 
   @override
   Widget build(BuildContext context) {
@@ -51,30 +53,28 @@ class StockSummaryCard extends StatelessWidget {
                 label: strings.statItems,
                 tint: scheme.primary,
               ),
-              MiniStatTile(
-                icon: LucideIcons.layers,
-                value: '$variantCount',
-                label: strings.statVariants,
-                tint: tokens.proof,
-              ),
+              if (showVariants)
+                MiniStatTile(
+                  icon: LucideIcons.layers,
+                  value: '$variantCount',
+                  label: strings.statVariants,
+                  tint: tokens.proof,
+                ),
               if (showLowStock)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onTapLowStock,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    decoration: lowStockFilterActive
-                        ? BoxDecoration(
-                            color: tokens.lowStock.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
-                          )
-                        : null,
-                    child: MiniStatTile(
-                      icon: LucideIcons.triangleAlert,
-                      value: '$lowStockCount',
-                      label: strings.statLowStock,
-                      tint: lowStockCount > 0 ? tokens.lowStock : tokens.muted,
-                    ),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  decoration: lowStockFilterActive
+                      ? BoxDecoration(
+                          color: tokens.lowStock.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        )
+                      : null,
+                  child: MiniStatTile(
+                    icon: LucideIcons.triangleAlert,
+                    value: '$lowStockCount',
+                    label: strings.statLowStock,
+                    tint: lowStockCount > 0 ? tokens.lowStock : tokens.muted,
+                    onTap: onLowStockTap,
                   ),
                 ),
               MiniStatTile(
