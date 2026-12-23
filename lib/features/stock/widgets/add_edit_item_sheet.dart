@@ -404,14 +404,21 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 88,
+                    width: 96,
                     child: DropdownButtonFormField<DimensionUnit>(
                       initialValue: _dimUnit,
                       isExpanded: true,
                       decoration: const InputDecoration(isDense: true),
                       items: [
                         for (final du in DimensionUnit.values)
-                          DropdownMenuItem(value: du, child: Text(du.name)),
+                          DropdownMenuItem(
+                            value: du,
+                            child: Text(
+                              du.name,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
                       ],
                       onChanged: (v) {
                         if (v != null) setState(() => _dimUnit = v);

@@ -377,4 +377,80 @@ void main() {
       expect(reorders.any((r) => r.variantId == plate.variant.variantId), true);
     },
   );
+
+  testWidgets(
+    'StockMovementSheet prefills 0 on Adjustment and syncs Return IN bin with Unassigned override',
+    (tester) async {
+      final settings = SettingsController()..load();
+      final khata = KhataReorderController()..load();
+      final storeCtrl = StoreController(
+        khataController: khata,
+        settingsController: settings,
+      )..load();
+
+      final st = await storeCtrl.createStore(name: 'Main Store', code: 'MAIN');
+      final rack = await storeCtrl.saveRack(
+        storeId: st.storeId,
+        name: 'Rack A',
+        code: 'RA',
+      );
+      final bin = await storeCtrl.saveBin(
+        storeId: st.storeId,
+        rackId: rack.rackId,
+        shelfLabel: 'S1',
+        binCode: 'RA-S1',
+      );
+      final zeroPlate = await storeCtrl.saveNewItemWithVariant(
+        storeId: st.storeId,
+        name: 'Zero Plate',
+        binId: bin.binId,
+        variantLabel: '100x50',
+        initialQty: 0,
+      );
+
+      await pumpSheetHost(
+        tester,
+        settings: settings,
+        khata: khata,
+        storeCtrl: storeCtrl,
+        onOpen: (ctx) => StockMovementSheet.show(
+          ctx,
+          initialType: MovementType.adjustment,
+          item: zeroPlate.item,
+          variant: zeroPlate.variant,
+        ),
+        surface: const Size(400, 760),
+      );
+
+      final targetField = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Target Quantity'),
+      );
+      expect(targetField.controller?.text, '0');
+
+      final returnChip = find.widgetWithText(ChoiceChip, 'Return IN');
+      await tester.ensureVisible(returnChip);
+      await tester.tap(returnChip);
+      await tester.pumpAndSettle();
+      expect(find.text('RA-S1 • S1'), findsOneWidget);
+
+      final binDropdown = find.byKey(
+        ValueKey<String>('bin-${st.storeId}-${rack.rackId}-${bin.binId}'),
+      );
+      await tester.ensureVisible(binDropdown);
+      await tester.tap(binDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unassigned').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextField, 'Quantity'), '3');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(storeCtrl.variantById(zeroPlate.variant.variantId)?.quantity, 0);
+      final unassigned = storeCtrl
+          .variantsForItem(zeroPlate.item.itemId)
+          .firstWhere((v) => v.binId.isEmpty);
+      expect(unassigned.quantity, 3);
+    },
+  );
 }

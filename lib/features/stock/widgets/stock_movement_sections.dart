@@ -315,7 +315,11 @@ class _MovementPhotoStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
           children: <Widget>[
             Text(
               strings.photoProofsLabel,
@@ -325,16 +329,20 @@ class _MovementPhotoStrip extends StatelessWidget {
                 color: context.tokens.muted,
               ),
             ),
-            const Spacer(),
-            TextButton.icon(
-              onPressed: busy ? null : () => onCapture(ImageSource.camera),
-              icon: const Icon(LucideIcons.camera, size: 16),
-              label: Text(strings.takePhoto),
-            ),
-            TextButton.icon(
-              onPressed: busy ? null : () => onCapture(ImageSource.gallery),
-              icon: const Icon(LucideIcons.image, size: 16),
-              label: Text(strings.pickGallery),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextButton.icon(
+                  onPressed: busy ? null : () => onCapture(ImageSource.camera),
+                  icon: const Icon(LucideIcons.camera, size: 16),
+                  label: Text(strings.takePhoto),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : () => onCapture(ImageSource.gallery),
+                  icon: const Icon(LucideIcons.image, size: 16),
+                  label: Text(strings.pickGallery),
+                ),
+              ],
             ),
           ],
         ),

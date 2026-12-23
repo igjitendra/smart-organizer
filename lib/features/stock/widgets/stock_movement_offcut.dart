@@ -1,7 +1,8 @@
 part of 'stock_movement_sheet.dart';
 
-String _fmtNum(double? v) {
-  if (v == null || !v.isFinite || v <= 0) return '';
+String _fmtNum(double? v, {bool allowZero = false}) {
+  if (v == null || !v.isFinite || v < 0) return '';
+  if (v == 0) return allowZero ? '0' : '';
   return v == v.roundToDouble() ? v.round().toString() : v.toString();
 }
 
@@ -177,14 +178,21 @@ class _OffcutToggleSection extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 88,
+                      width: 96,
                       child: DropdownButtonFormField<DimensionUnit>(
                         initialValue: dimUnit,
                         isExpanded: true,
                         decoration: const InputDecoration(isDense: true),
                         items: [
                           for (final du in DimensionUnit.values)
-                            DropdownMenuItem(value: du, child: Text(du.name)),
+                            DropdownMenuItem(
+                              value: du,
+                              child: Text(
+                                du.name,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
                         ],
                         onChanged: (v) {
                           if (v != null) onDimUnitChanged(v);
@@ -343,7 +351,7 @@ String _validBinInStore(
     storeCtrl,
     settings,
     binStore,
-    targetBinId,
+    targetBinId.trim(),
   );
   return (
     input: MovementInput(
@@ -354,13 +362,10 @@ String _validBinInStore(
       quantity: type == MovementType.adjustment ? 0.0 : qty,
       adjustmentTargetQty: type == MovementType.adjustment ? qty : null,
       targetStoreId: type == MovementType.transferOut ? destStore : null,
-      targetBinId: type == MovementType.transferOut
+      targetBinId:
+          (type == MovementType.transferOut || type == MovementType.returnIn)
           ? targetBin
-          : (type == MovementType.returnIn
-                ? (settings.enableLocationsHierarchy
-                      ? (targetBin.isNotEmpty ? targetBin : variant.binId)
-                      : '')
-                : null),
+          : null,
       party: party,
       ratePerUnit: rate < 0 ? 0.0 : rate,
       referenceNo: refText.trim(),

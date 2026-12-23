@@ -116,16 +116,18 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
     if (widget.variant != null) {
       _selectedVariantId = widget.variant!.variantId;
       _selectedItemId = widget.variant!.itemId;
-      _rateCtrl.text = _fmtNum(widget.variant!.unitRate);
-      if (_type == MovementType.adjustment) {
-        _qtyCtrl.text = _fmtNum(widget.variant!.quantity);
-      }
     } else if (_selectedItemId != null) {
       final vs = storeCtrl.variantsForItem(_selectedItemId!);
       if (vs.isNotEmpty) {
         _selectedVariantId = vs.first.variantId;
-        _rateCtrl.text = _fmtNum(vs.first.unitRate);
       }
+    }
+    final src = _selectedVariantId == null
+        ? null
+        : storeCtrl.variantById(_selectedVariantId!);
+    _rateCtrl.text = _fmtNum(src?.unitRate);
+    if (_type == MovementType.adjustment && src != null) {
+      _qtyCtrl.text = _fmtNum(src.quantity, allowZero: true);
     }
     if (_type == MovementType.returnIn &&
         widget.maxReturnHintQty != null &&
@@ -133,10 +135,9 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
       _qtyCtrl.text = AppFormatters.formatNumber(widget.maxReturnHintQty!);
     }
     _selectedPartyId = widget.preselectedParty?.partyId;
-    _targetBinId = widget.preselectedToBinId ?? '';
-    final src = _selectedVariantId == null
-        ? null
-        : storeCtrl.variantById(_selectedVariantId!);
+    _targetBinId = _type == MovementType.returnIn
+        ? (widget.preselectedToBinId ?? src?.binId ?? '')
+        : (widget.preselectedToBinId ?? '');
     _targetStoreId = _defaultDestStoreId(_type, src, settings, storeCtrl);
     if (_type == MovementType.transferOut &&
         settings.enableLocationsHierarchy &&
@@ -187,11 +188,11 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
     _selectedItemId = itemId;
     _selectedVariantId = v?.variantId;
     _targetStoreId = _defaultDestStoreId(_type, v, settings, storeCtrl);
-    _targetBinId = '';
+    _targetBinId = _type == MovementType.returnIn ? (v?.binId ?? '') : '';
     _errorText = null;
     _rateCtrl.text = _fmtNum(v?.unitRate);
     if (_type == MovementType.adjustment && v != null) {
-      _qtyCtrl.text = _fmtNum(v.quantity);
+      _qtyCtrl.text = _fmtNum(v.quantity, allowZero: true);
     }
     _syncOffcutDefaults(v);
   });
@@ -364,8 +365,11 @@ class _StockMovementSheetState extends State<StockMovementSheet> {
                   settings,
                   storeCtrl,
                 );
+              } else if (m == MovementType.returnIn) {
+                _targetBinId =
+                    widget.preselectedToBinId ?? variant?.binId ?? '';
               } else if (m == MovementType.adjustment && variant != null) {
-                _qtyCtrl.text = _fmtNum(variant.quantity);
+                _qtyCtrl.text = _fmtNum(variant.quantity, allowZero: true);
               }
             }),
           ),

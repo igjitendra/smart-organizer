@@ -1144,10 +1144,10 @@ void main() {
       label: 'Cut 150x100',
       initialQty: 2,
       unit: StockUnit.pcs,
-      stage: MaterialStage.cutPiece,
+      stage: MaterialStage.inProcess,
       drawingRef: 'JOB-99',
     );
-    expect(added.variant.stage, MaterialStage.cutPiece);
+    expect(added.variant.stage, MaterialStage.inProcess);
     expect(added.variant.drawingRef, 'JOB-99');
     expect(added.openingMovement, isNotNull);
 
@@ -1159,7 +1159,7 @@ void main() {
     final reloadedSecond = reloaded.variantById(added.variant.variantId);
     expect(reloadedFirst?.stage, MaterialStage.offcut);
     expect(reloadedFirst?.drawingRef, 'DRG-404');
-    expect(reloadedSecond?.stage, MaterialStage.cutPiece);
+    expect(reloadedSecond?.stage, MaterialStage.inProcess);
     expect(reloadedSecond?.drawingRef, 'JOB-99');
   });
 }

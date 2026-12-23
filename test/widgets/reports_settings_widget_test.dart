@@ -169,7 +169,12 @@ void main() {
       await tester.ensureVisible(exportTile);
       await tester.pumpAndSettle();
       expect(exportTile, findsOneWidget);
-      expect(find.text('Restore from .zip Backup'), findsOneWidget);
+
+      final restoreTile = find.text('Restore from .zip Backup');
+      await tester.scrollUntilVisible(restoreTile, 300);
+      await tester.ensureVisible(restoreTile);
+      await tester.pumpAndSettle();
+      expect(restoreTile, findsOneWidget);
 
       // Scroll back up to Quick Shop Presets and test Workshop vs General Store presets
       final generalBtn = find.text('General Store Preset');
