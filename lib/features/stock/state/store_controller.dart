@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:smart_organizer/core/calc/stock_calculator.dart';
+import 'package:smart_organizer/core/calc/stock_fit_calculator.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
 import 'package:smart_organizer/core/utils/date_utils.dart';
+import 'package:smart_organizer/core/utils/formatters.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_entry.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_profile.dart';
 import 'package:smart_organizer/features/khata_reorder/data/reorder_item.dart';
@@ -77,6 +79,38 @@ class SavedItemWithVariant {
   });
 }
 
+/// Draft payload for capturing a leftover offcut (`Bacha Tukda`) during Stock OUT.
+class OffcutDraft {
+  final String destinationBinId;
+  final String destinationStoreId;
+  final double? length;
+  final double? width;
+  final double? thickness;
+  final DimensionUnit dimensionUnit;
+  final double quantity;
+  final StockUnit unit;
+  final String customUnitLabel;
+  final String label;
+  final String note;
+  final List<String> photoPaths;
+
+  /// Creates an immutable [OffcutDraft] specification.
+  const OffcutDraft({
+    required this.destinationBinId,
+    this.destinationStoreId = '',
+    this.length,
+    this.width,
+    this.thickness,
+    required this.dimensionUnit,
+    this.quantity = 1.0,
+    this.unit = StockUnit.pcs,
+    this.customUnitLabel = '',
+    this.label = '',
+    this.note = '',
+    this.photoPaths = const <String>[],
+  });
+}
+
 /// Command object describing a stock movement operation passed to [StoreController.recordMovement].
 class MovementInput {
   final String storeId;
@@ -93,6 +127,7 @@ class MovementInput {
   final String note;
   final List<String> photoPaths;
   final DateTime? timestamp;
+  final OffcutDraft? leftoverOffcut;
 
   /// Creates an immutable [MovementInput] request.
   const MovementInput({
@@ -110,6 +145,7 @@ class MovementInput {
     this.note = '',
     this.photoPaths = const <String>[],
     this.timestamp,
+    this.leftoverOffcut,
   });
 }
 
@@ -403,26 +439,24 @@ class StoreController extends ChangeNotifier {
     return total;
   }
 
-  /// Searches [itemsForScope] matching item fields, variant labels/barcodes, or rack/bin codes.
+  /// Searches [itemsForScope] matching normalized tokens across item, variant, drawing, and rack/bin fields.
   List<MaterialItem> searchItems({
     required String activeStoreId,
     required String query,
   }) {
     final scoped = itemsForScope(activeStoreId);
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return scoped;
+    if (query.trim().isEmpty) return scoped;
 
     final matching = <MaterialItem>[];
     for (final item in scoped) {
-      if (item.name.toLowerCase().contains(q) ||
-          item.skuOrCode.toLowerCase().contains(q) ||
-          item.brandOrGrade.toLowerCase().contains(q) ||
-          item.tags.any((t) => t.toLowerCase().contains(q))) {
-        matching.add(item);
+      final hasVariants = _variants.any((v) => v.itemId == item.itemId);
+      if (!hasVariants) {
+        if (StockFitCalculator.matchesSearchQuery(query: query, item: item)) {
+          matching.add(item);
+        }
         continue;
       }
-
-      if (_matchesChildVariantOrLocation(item.itemId, q)) {
+      if (_matchesChildVariantOrLocation(item, query)) {
         matching.add(item);
       }
     }
@@ -1131,6 +1165,12 @@ class StoreController extends ChangeNotifier {
 
     final trimmedTargetStoreId = input.targetStoreId?.trim();
     final trimmedTargetBinId = rawTargetBinId?.trim();
+    final offcutDraft = input.type == MovementType.outIssue
+        ? input.leftoverOffcut
+        : null;
+    final offcutTarget = offcutDraft == null
+        ? null
+        : _validateOffcutDraft(offcutDraft, input.storeId);
 
     final now = input.timestamp ?? DateTime.now();
     final nowMs = now.millisecondsSinceEpoch;
@@ -1207,8 +1247,56 @@ class StoreController extends ChangeNotifier {
       }
     }
 
+    SizeVariant? createdOffcutVariant;
+    if (offcutDraft != null && offcutTarget != null) {
+      final created = await _createAndPersistOffcut(
+        sourceItem: sourceItem,
+        sourceVariant: sourceVariant,
+        offcut: offcutDraft,
+        destStoreId: offcutTarget.storeId,
+        destBinId: offcutTarget.binId,
+        referenceNo: input.referenceNo.trim(),
+        now: now,
+      );
+      createdOffcutVariant = created;
+    }
+
+    var queuedAutoReorder = false;
+    final settings = _settingsController;
+    final khata = _khataController;
+    final updatedSource = outcome.updatedSourceVariant;
+    if (settings != null &&
+        khata != null &&
+        settings.enableReorderChecklist &&
+        settings.autoAddLowStockReorder &&
+        updatedSource.isLowStock) {
+      final alreadyQueued = khata
+          .reorderItemsForStore(updatedSource.storeId, isDone: false)
+          .any((r) => r.variantId == updatedSource.variantId);
+      if (!alreadyQueued) {
+        final deficit = (updatedSource.minStockAlert - updatedSource.quantity)
+            .clamp(1.0, 1000000.0);
+        await khata.saveReorderItem(
+          storeId: updatedSource.storeId,
+          itemId: sourceItem.itemId,
+          variantId: updatedSource.variantId,
+          title: sourceItem.name,
+          sizeLabel: updatedSource.label,
+          neededQty: deficit,
+          unit: updatedSource.unitDisplayLabel,
+          estimatedCost: deficit * updatedSource.unitRate,
+          isAutoLowStock: true,
+        );
+        queuedAutoReorder = true;
+      }
+    }
+
+    final finalOutcome = outcome.copyWith(
+      queuedAutoReorder: queuedAutoReorder,
+      createdOffcutVariant: createdOffcutVariant,
+    );
     notifyListeners();
-    return outcome;
+    return finalOutcome;
   }
 
   /// Exports an existing store bundle or creates an empty bootstrap bundle for initial peer LAN sync.
@@ -1542,6 +1630,159 @@ class StoreController extends ChangeNotifier {
     );
   }
 
+  ({String storeId, String binId}) _validateOffcutDraft(
+    OffcutDraft offcut,
+    String sourceStoreId,
+  ) {
+    if (!offcut.quantity.isFinite || offcut.quantity <= 0) {
+      throw const MovementValidationException(
+        'Offcut quantity must be greater than zero.',
+      );
+    }
+    if (offcut.destinationBinId.isNotEmpty &&
+        offcut.destinationBinId.trim().isEmpty) {
+      throw const MovementValidationException(
+        'Offcut destination bin cannot be whitespace.',
+      );
+    }
+    final destStoreId = offcut.destinationStoreId.trim().isEmpty
+        ? sourceStoreId
+        : offcut.destinationStoreId.trim();
+    if (storeById(destStoreId) == null) {
+      throw MovementValidationException(
+        'Offcut destination store $destStoreId not found.',
+      );
+    }
+    final destBinId = offcut.destinationBinId.trim();
+    if (destBinId.isNotEmpty) {
+      final bin = binById(destBinId);
+      if (bin == null || bin.storeId != destStoreId) {
+        throw MovementValidationException(
+          'Offcut destination bin $destBinId not found in store $destStoreId.',
+        );
+      }
+    }
+    return (storeId: destStoreId, binId: destBinId);
+  }
+
+  Future<SizeVariant> _createAndPersistOffcut({
+    required MaterialItem sourceItem,
+    required SizeVariant sourceVariant,
+    required OffcutDraft offcut,
+    required String destStoreId,
+    required String destBinId,
+    required String referenceNo,
+    required DateTime now,
+  }) async {
+    final nowMs = now.millisecondsSinceEpoch;
+    final String destItemId;
+    if (destStoreId == sourceItem.storeId) {
+      destItemId = sourceItem.itemId;
+    } else {
+      final matched = _findMatchingItemInStore(sourceItem, destStoreId);
+      if (matched != null) {
+        destItemId = matched.itemId;
+      } else {
+        final cloned = sourceItem.copyWith(
+          itemId: _uuid.v4(),
+          storeId: destStoreId,
+          createdAtMs: nowMs,
+          updatedAtMs: nowMs,
+        );
+        await LocalStore.writeItem(cloned);
+        _items.add(cloned);
+        destItemId = cloned.itemId;
+      }
+    }
+
+    final formattedDims = AppFormatters.formatDimensions(
+      length: offcut.length,
+      width: offcut.width,
+      thickness: offcut.thickness,
+      dimUnit: offcut.dimensionUnit.name,
+    );
+    final rawLabel = offcut.label.trim();
+    final offcutLabel = rawLabel.isNotEmpty
+        ? rawLabel
+        : (formattedDims.isNotEmpty
+              ? '$formattedDims Offcut'
+              : '${sourceVariant.label} Offcut');
+    final drawingRef = referenceNo.isNotEmpty
+        ? referenceNo
+        : sourceVariant.drawingRef;
+
+    final draft = SizeVariant(
+      variantId: _uuid.v4(),
+      itemId: destItemId,
+      storeId: destStoreId,
+      binId: destBinId,
+      label: offcutLabel,
+      length: offcut.length,
+      width: offcut.width,
+      thickness: offcut.thickness,
+      dimensionUnit: offcut.dimensionUnit,
+      quantity: offcut.quantity,
+      unit: offcut.unit,
+      customUnitLabel: offcut.customUnitLabel.trim(),
+      photoPaths: List<String>.unmodifiable(
+        offcut.photoPaths.where((p) => p.trim().isNotEmpty),
+      ),
+      stage: MaterialStage.offcut,
+      drawingRef: drawingRef,
+      sourceVariantId: sourceVariant.variantId,
+      createdAtMs: nowMs,
+      updatedAtMs: nowMs,
+    );
+    final opening = StockCalculator.createOpeningVariant(
+      variant: draft,
+      referenceNo: referenceNo,
+      note: offcut.note.trim(),
+      photoPaths: draft.photoPaths,
+      dateKey: AppDateUtils.dayKey(now),
+      nowMs: nowMs,
+      idGen: _uuid.v4,
+    );
+    await _persistOpeningVariant(opening);
+    return opening.variant;
+  }
+
+  MaterialItem? _findMatchingItemInStore(
+    MaterialItem sourceItem,
+    String targetStoreId,
+  ) {
+    final trimmedSku = sourceItem.skuOrCode.trim().toLowerCase();
+    if (trimmedSku.isNotEmpty) {
+      for (final candidate in _items) {
+        if (candidate.storeId == targetStoreId &&
+            candidate.skuOrCode.trim().toLowerCase() == trimmedSku) {
+          return candidate;
+        }
+      }
+      return null;
+    }
+    final normName = sourceItem.name.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    final normBrand = sourceItem.brandOrGrade.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    for (final candidate in _items) {
+      if (candidate.storeId == targetStoreId &&
+          candidate.name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') ==
+              normName &&
+          candidate.brandOrGrade.trim().toLowerCase().replaceAll(
+                RegExp(r'\s+'),
+                ' ',
+              ) ==
+              normBrand) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
   MovementOutcome _applyReturnToTargetBin({
     required MaterialItem sourceItem,
     required SizeVariant sourceVariant,
@@ -1604,6 +1845,9 @@ class StoreController extends ChangeNotifier {
           unitRate: sourceVariant.unitRate,
           barcodeOrQr: sourceVariant.barcodeOrQr,
           photoPaths: List<String>.unmodifiable(sourceVariant.photoPaths),
+          stage: sourceVariant.stage,
+          drawingRef: sourceVariant.drawingRef,
+          sourceVariantId: sourceVariant.sourceVariantId,
           createdAtMs: nowMs,
           updatedAtMs: nowMs,
         );
@@ -1680,26 +1924,19 @@ class StoreController extends ChangeNotifier {
     return recordStoreId == trimmed;
   }
 
-  bool _matchesChildVariantOrLocation(String itemId, String lowerQuery) {
+  bool _matchesChildVariantOrLocation(MaterialItem item, String query) {
     for (final variant in _variants) {
-      if (variant.itemId != itemId) continue;
-      if (variant.label.toLowerCase().contains(lowerQuery) ||
-          variant.barcodeOrQr.toLowerCase().contains(lowerQuery)) {
+      if (variant.itemId != item.itemId) continue;
+      final bin = variant.binId.isEmpty ? null : binById(variant.binId);
+      final rack = bin == null ? null : rackById(bin.rackId);
+      if (StockFitCalculator.matchesSearchQuery(
+        query: query,
+        item: item,
+        variant: variant,
+        bin: bin,
+        rack: rack,
+      )) {
         return true;
-      }
-      if (variant.binId.isNotEmpty) {
-        final bin = binById(variant.binId);
-        if (bin != null &&
-            (bin.binCode.toLowerCase().contains(lowerQuery) ||
-                bin.shelfLabel.toLowerCase().contains(lowerQuery))) {
-          return true;
-        }
-        final rack = bin == null ? null : rackById(bin.rackId);
-        if (rack != null &&
-            (rack.code.toLowerCase().contains(lowerQuery) ||
-                rack.name.toLowerCase().contains(lowerQuery))) {
-          return true;
-        }
       }
     }
     return false;

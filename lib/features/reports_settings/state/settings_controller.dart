@@ -52,6 +52,9 @@ class SettingsController extends ChangeNotifier {
   bool _enableLanSync = true;
   bool _enablePdfReports = true;
   bool _enablePricingValuation = true;
+  bool _enableOffcutTracking = true;
+  bool _enableDimensionFitSearch = true;
+  bool _enableDrawingRefField = true;
   bool _requirePartyOnOut = false;
   bool _autoAddLowStockReorder = false;
   bool _compactView = false;
@@ -94,6 +97,9 @@ class SettingsController extends ChangeNotifier {
   bool get enableLanSync => _enableLanSync;
   bool get enablePdfReports => _enablePdfReports;
   bool get enablePricingValuation => _enablePricingValuation;
+  bool get enableOffcutTracking => _enableOffcutTracking;
+  bool get enableDimensionFitSearch => _enableDimensionFitSearch;
+  bool get enableDrawingRefField => _enableDrawingRefField;
   bool get requirePartyOnOut => _requirePartyOnOut;
   bool get autoAddLowStockReorder => _autoAddLowStockReorder;
   bool get compactView => _compactView;
@@ -153,6 +159,13 @@ class SettingsController extends ChangeNotifier {
     _enableLanSync = MapRead.flag(map, 'enableLanSync', true);
     _enablePdfReports = MapRead.flag(map, 'enablePdfReports', true);
     _enablePricingValuation = MapRead.flag(map, 'enablePricingValuation', true);
+    _enableOffcutTracking = MapRead.flag(map, 'enableOffcutTracking', true);
+    _enableDimensionFitSearch = MapRead.flag(
+      map,
+      'enableDimensionFitSearch',
+      true,
+    );
+    _enableDrawingRefField = MapRead.flag(map, 'enableDrawingRefField', true);
     _requirePartyOnOut = MapRead.flag(map, 'requirePartyOnOut', false);
     _autoAddLowStockReorder = MapRead.flag(
       map,
@@ -300,6 +313,12 @@ class SettingsController extends ChangeNotifier {
         _enablePdfReports = value;
       case 'enablePricingValuation':
         _enablePricingValuation = value;
+      case 'enableOffcutTracking':
+        _enableOffcutTracking = value;
+      case 'enableDimensionFitSearch':
+        _enableDimensionFitSearch = value;
+      case 'enableDrawingRefField':
+        _enableDrawingRefField = value;
       case 'requirePartyOnOut':
         _requirePartyOnOut = value;
       case 'autoAddLowStockReorder':
@@ -324,6 +343,9 @@ class SettingsController extends ChangeNotifier {
     _enableLanSync = true;
     _enablePdfReports = true;
     _enablePricingValuation = true;
+    _enableOffcutTracking = true;
+    _enableDimensionFitSearch = true;
+    _enableDrawingRefField = true;
     _requirePartyOnOut = false;
     _autoAddLowStockReorder = false;
     _compactView = false;
@@ -341,6 +363,9 @@ class SettingsController extends ChangeNotifier {
       'enableLanSync': true,
       'enablePdfReports': true,
       'enablePricingValuation': true,
+      'enableOffcutTracking': true,
+      'enableDimensionFitSearch': true,
+      'enableDrawingRefField': true,
       'requirePartyOnOut': false,
       'autoAddLowStockReorder': false,
       'compactView': false,
@@ -348,6 +373,48 @@ class SettingsController extends ChangeNotifier {
       'defaultMinStockAlert': 0.0,
       'quickQtyPresets': defaultQuickQtyPresets,
     });
+    notifyListeners();
+  }
+
+  /// Applies either the fabrication workshop preset or a simplified general-store preset.
+  Future<void> applyShopPreset({required bool workshopMode}) async {
+    final Map<String, dynamic> updates;
+    if (workshopMode) {
+      _defaultDimensionUnit = DimensionUnit.mm;
+      _enableLocationsHierarchy = true;
+      _enableSizeVariants = true;
+      _enablePhotoProofs = true;
+      _enableOffcutTracking = true;
+      _enableDimensionFitSearch = true;
+      _enableDrawingRefField = true;
+      updates = <String, dynamic>{
+        'defaultDimensionUnit': DimensionUnit.mm.name,
+        'enableLocationsHierarchy': true,
+        'enableSizeVariants': true,
+        'enablePhotoProofs': true,
+        'enableOffcutTracking': true,
+        'enableDimensionFitSearch': true,
+        'enableDrawingRefField': true,
+      };
+    } else {
+      _enableOffcutTracking = false;
+      _enableDimensionFitSearch = false;
+      _enableDrawingRefField = false;
+      _enableLocationsHierarchy = true;
+      _enablePartyKhata = true;
+      _enableReorderChecklist = true;
+      _enableQrScanner = true;
+      updates = <String, dynamic>{
+        'enableOffcutTracking': false,
+        'enableDimensionFitSearch': false,
+        'enableDrawingRefField': false,
+        'enableLocationsHierarchy': true,
+        'enablePartyKhata': true,
+        'enableReorderChecklist': true,
+        'enableQrScanner': true,
+      };
+    }
+    await LocalStore.writeSettingsMap(updates);
     notifyListeners();
   }
 

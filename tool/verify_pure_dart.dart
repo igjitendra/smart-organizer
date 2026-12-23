@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../lib/core/calc/party_khata_calculator.dart';
 import '../lib/core/calc/stock_calculator.dart';
+import '../lib/core/calc/stock_fit_calculator.dart';
 import '../lib/core/utils/date_utils.dart';
 import '../lib/core/utils/formatters.dart';
 import '../lib/features/khata_reorder/data/party_entry.dart';
@@ -2137,4 +2138,254 @@ Future<void> _verifyTask4Sync() async {
     client.close(force: true);
     await guardServer.stop();
   }
+
+  // Task 1B: MaterialStage serialization, specSignature compatibility, and StockFitCalculator checks
+  const baseVariant = SizeVariant(
+    variantId: 'v-1',
+    itemId: 'i-1',
+    storeId: 'st-1',
+    binId: 'b-1',
+    label: '1/2 inch x 20 ft',
+    diameter: 0.5,
+    length: 20,
+    dimensionUnit: DimensionUnit.ft,
+    quantity: 5,
+    unit: StockUnit.pcs,
+    minStockAlert: 5,
+    unitRate: 320,
+  );
+  final baseSig = baseVariant.specSignature;
+  final fullRawExplicit = baseVariant.copyWith(stage: MaterialStage.fullRaw);
+  _expectEqual(
+    fullRawExplicit.specSignature,
+    baseSig,
+    'MaterialStage.fullRaw.specSignatureUnchanged',
+  );
+  final offcutRoundtrip = SizeVariant.fromMap(
+    baseVariant
+        .copyWith(
+          variantId: 'v-off-1',
+          stage: MaterialStage.offcut,
+          drawingRef: 'JT-2026-208',
+          sourceVariantId: 'v-parent',
+        )
+        .toMap(),
+  );
+  _expectEqual(
+    offcutRoundtrip.stage,
+    MaterialStage.offcut,
+    'SizeVariant.offcut.stage',
+  );
+  _expectEqual(
+    offcutRoundtrip.drawingRef,
+    'JT-2026-208',
+    'SizeVariant.offcut.drawingRef',
+  );
+  _expectEqual(
+    offcutRoundtrip.sourceVariantId,
+    'v-parent',
+    'SizeVariant.offcut.sourceVariantId',
+  );
+  _expectTrue(
+    offcutRoundtrip.specSignature != baseSig &&
+        offcutRoundtrip.specSignature.endsWith('|offcut'),
+    'SizeVariant.offcut.specSignatureDistinct',
+  );
+  _expectEqual(
+    SizeVariant.fromMap(const <String, dynamic>{'stage': 'bad_stage'}).stage,
+    MaterialStage.fullRaw,
+    'MaterialStage.corruptFallback',
+  );
+
+  // StockFitCalculator unit conversion & cut-fit ranking
+  _expectEqual(
+    StockFitCalculator.toMillimeters(1, DimensionUnit.inch),
+    25.4,
+    'StockFitCalculator.toMillimeters(1 inch)',
+  );
+  _expectEqual(
+    StockFitCalculator.toMillimeters(null, DimensionUnit.mm),
+    null,
+    'StockFitCalculator.toMillimeters(null)',
+  );
+  const fitSmallOffcut = SizeVariant(
+    variantId: 'fit-small',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    binId: 'b-off',
+    label: '120x80x20 mm',
+    length: 120,
+    width: 80,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+    drawingRef: 'JT-2026-208-04-1001',
+  );
+  const fitInchOffcut = SizeVariant(
+    variantId: 'fit-inch',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: '1x4x8 inch',
+    length: 1,
+    width: 4,
+    thickness: 8,
+    dimensionUnit: DimensionUnit.inch,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const fitLargeOffcut = SizeVariant(
+    variantId: 'fit-large',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: '300x200x20 mm',
+    length: 300,
+    width: 200,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+  const fitFullRaw = SizeVariant(
+    variantId: 'fit-raw',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: '1000x500x20 mm',
+    length: 1000,
+    width: 500,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 2,
+    stage: MaterialStage.fullRaw,
+  );
+  const fitZeroQty = SizeVariant(
+    variantId: 'fit-zero',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: '100x50x20 mm',
+    length: 100,
+    width: 50,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 0,
+    stage: MaterialStage.offcut,
+  );
+  const fitTooSmall = SizeVariant(
+    variantId: 'fit-no',
+    itemId: 'i-en31',
+    storeId: 's-1',
+    label: '50x60x20 mm',
+    length: 50,
+    width: 60,
+    thickness: 20,
+    dimensionUnit: DimensionUnit.mm,
+    quantity: 1,
+    stage: MaterialStage.offcut,
+  );
+
+  _expectTrue(
+    StockFitCalculator.fitsRequiredCut(
+      variant: fitSmallOffcut,
+      reqLength: 64,
+      reqWidth: 20,
+      reqThickness: 15,
+    ),
+    'StockFitCalculator.fitsRequiredCut(120x80x20)',
+  );
+  _expectTrue(
+    !StockFitCalculator.fitsRequiredCut(
+      variant: fitTooSmall,
+      reqLength: 64,
+      reqWidth: 20,
+      reqThickness: 15,
+    ),
+    'StockFitCalculator.fitsRequiredCut(50x60x20 rejects)',
+  );
+  _expectTrue(
+    StockFitCalculator.fitsRequiredCut(
+      variant: fitInchOffcut,
+      reqLength: 64,
+      reqWidth: 20,
+      reqThickness: 15,
+    ),
+    'StockFitCalculator.fitsRequiredCut(1x4x8 inch)',
+  );
+  final rankedFit = StockFitCalculator.findFittingVariants(
+    variants: const <SizeVariant>[
+      fitFullRaw,
+      fitLargeOffcut,
+      fitZeroQty,
+      fitSmallOffcut,
+      fitTooSmall,
+    ],
+    reqLength: 64,
+    reqWidth: 20,
+    reqThickness: 15,
+  );
+  _expectEqual(
+    rankedFit.map((v) => v.variantId).join(','),
+    'fit-small,fit-large,fit-raw',
+    'StockFitCalculator.findFittingVariants.ranking',
+  );
+
+  const searchItem = MaterialItem(
+    itemId: 'i-en31',
+    storeId: 's-1',
+    name: 'EN-31 Block',
+    brandOrGrade: 'EN-31',
+    skuOrCode: 'BLK-031',
+  );
+  const searchRack = StorageRack(
+    rackId: 'r-off',
+    storeId: 's-1',
+    name: 'Offcut Rack',
+    code: 'OFF',
+  );
+  const searchBin = StorageBin(
+    binId: 'b-off',
+    storeId: 's-1',
+    rackId: 'r-off',
+    shelfLabel: 'Shelf 2',
+    binCode: 'OFF-S2-B1',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: '120 80 en31',
+      item: searchItem,
+      variant: fitSmallOffcut,
+      bin: searchBin,
+      rack: searchRack,
+    ),
+    'StockFitCalculator.matchesSearchQuery(multiToken)',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: '120×80x20',
+      item: searchItem,
+      variant: fitSmallOffcut,
+      bin: searchBin,
+      rack: searchRack,
+    ),
+    'StockFitCalculator.matchesSearchQuery(dimSeparators)',
+  );
+  _expectTrue(
+    StockFitCalculator.matchesSearchQuery(
+      query: 'JT-2026-208',
+      item: searchItem,
+      variant: fitSmallOffcut,
+      bin: searchBin,
+      rack: searchRack,
+    ),
+    'StockFitCalculator.matchesSearchQuery(drawingRef)',
+  );
+  _expectTrue(
+    !StockFitCalculator.matchesSearchQuery(
+      query: '999 en31',
+      item: searchItem,
+      variant: fitSmallOffcut,
+      bin: searchBin,
+      rack: searchRack,
+    ),
+    'StockFitCalculator.matchesSearchQuery(negative)',
+  );
 }

@@ -2,6 +2,20 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/map_read.dart';
 import 'stock_unit.dart';
 
+/// Lifecycle stage of a [SizeVariant] for workshop raw-plate and offcut tracking.
+enum MaterialStage {
+  fullRaw,
+  offcut,
+  inProcess,
+  finished;
+
+  /// Parses a [MaterialStage] safely from a stored string or enum value.
+  static MaterialStage fromName(
+    Object? raw, {
+    MaterialStage fallback = MaterialStage.fullRaw,
+  }) => MapRead.enumByName(MaterialStage.values, raw, fallback);
+}
+
 /// Specific size/spec of a [MaterialItem] placed inside a [StorageBin] (or unassigned).
 class SizeVariant {
   final String variantId;
@@ -21,6 +35,9 @@ class SizeVariant {
   final double unitRate;
   final String barcodeOrQr;
   final List<String> photoPaths;
+  final MaterialStage stage;
+  final String drawingRef;
+  final String sourceVariantId;
   final int createdAtMs;
   final int updatedAtMs;
 
@@ -43,6 +60,9 @@ class SizeVariant {
     this.unitRate = 0.0,
     this.barcodeOrQr = '',
     this.photoPaths = const <String>[],
+    this.stage = MaterialStage.fullRaw,
+    this.drawingRef = '',
+    this.sourceVariantId = '',
     this.createdAtMs = 0,
     this.updatedAtMs = 0,
   });
@@ -74,9 +94,10 @@ class SizeVariant {
     final normCustom = unit == StockUnit.custom
         ? customUnitLabel.trim().toLowerCase()
         : '';
+    final stageSuffix = stage == MaterialStage.fullRaw ? '' : '|${stage.name}';
     return '$normLabel|${_fmtDim(length)}|${_fmtDim(width)}|'
         '${_fmtDim(thickness)}|${_fmtDim(diameter)}|'
-        '${dimensionUnit.name}|${unit.name}|$normCustom';
+        '${dimensionUnit.name}|${unit.name}|$normCustom$stageSuffix';
   }
 
   static String _fmtDim(double? value) {
@@ -107,6 +128,9 @@ class SizeVariant {
     double? unitRate,
     String? barcodeOrQr,
     List<String>? photoPaths,
+    MaterialStage? stage,
+    String? drawingRef,
+    String? sourceVariantId,
     int? createdAtMs,
     int? updatedAtMs,
   }) {
@@ -128,6 +152,9 @@ class SizeVariant {
       unitRate: unitRate ?? this.unitRate,
       barcodeOrQr: barcodeOrQr ?? this.barcodeOrQr,
       photoPaths: photoPaths ?? this.photoPaths,
+      stage: stage ?? this.stage,
+      drawingRef: drawingRef ?? this.drawingRef,
+      sourceVariantId: sourceVariantId ?? this.sourceVariantId,
       createdAtMs: createdAtMs ?? this.createdAtMs,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
     );
@@ -152,6 +179,9 @@ class SizeVariant {
     'unitRate': unitRate,
     'barcodeOrQr': barcodeOrQr,
     'photoPaths': photoPaths,
+    'stage': stage.name,
+    'drawingRef': drawingRef,
+    'sourceVariantId': sourceVariantId,
     'createdAtMs': createdAtMs,
     'updatedAtMs': updatedAtMs,
   };
@@ -176,6 +206,9 @@ class SizeVariant {
       unitRate: MapRead.dbl(map, 'unitRate'),
       barcodeOrQr: MapRead.str(map, 'barcodeOrQr'),
       photoPaths: MapRead.strList(map, 'photoPaths'),
+      stage: MaterialStage.fromName(map['stage']),
+      drawingRef: MapRead.str(map, 'drawingRef'),
+      sourceVariantId: MapRead.str(map, 'sourceVariantId'),
       createdAtMs: MapRead.integer(map, 'createdAtMs'),
       updatedAtMs: MapRead.integer(map, 'updatedAtMs'),
     );

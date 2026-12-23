@@ -963,4 +963,157 @@ void main() {
     expect(bootstrap.store.name, 'Remote Branch');
     expect(bootstrap.items, isEmpty);
   });
+
+  test('recordMovement saves leftover offcut, tracks queuedAutoReorder, upgrades searchItems, and SettingsController workshop presets persist', () async {
+    final settings = SettingsController()..load();
+    final khata = KhataReorderController()..load();
+    final store = StoreController(
+      khataController: khata,
+      settingsController: settings,
+    )..load();
+
+    // Workshop preset defaults & toggle persistence
+    await settings.applyShopPreset(workshopMode: true);
+    expect(settings.defaultDimensionUnit, DimensionUnit.mm);
+    expect(settings.enableOffcutTracking, isTrue);
+    expect(settings.enableDimensionFitSearch, isTrue);
+    expect(settings.enableDrawingRefField, isTrue);
+    expect(settings.enableLocationsHierarchy, isTrue);
+    expect(settings.enableSizeVariants, isTrue);
+    expect(settings.enablePhotoProofs, isTrue);
+
+    await settings.applyShopPreset(workshopMode: false);
+    expect(settings.enableOffcutTracking, isFalse);
+    expect(settings.enableDimensionFitSearch, isFalse);
+    expect(settings.enableDrawingRefField, isFalse);
+    expect(settings.enableLocationsHierarchy, isTrue);
+    expect(settings.enableQrScanner, isTrue);
+    expect(settings.enablePartyKhata, isTrue);
+    expect(settings.enableReorderChecklist, isTrue);
+
+    final reloadedSettings = SettingsController()..load();
+    expect(reloadedSettings.enableOffcutTracking, isFalse);
+    expect(reloadedSettings.enableDimensionFitSearch, isFalse);
+    expect(reloadedSettings.enableDrawingRefField, isFalse);
+
+    await settings.resetFeatureDefaults();
+    expect(settings.enableOffcutTracking, isTrue);
+    expect(settings.enableDimensionFitSearch, isTrue);
+    expect(settings.enableDrawingRefField, isTrue);
+    await settings.setFeatureFlag('autoAddLowStockReorder', true);
+
+    final st = await store.createStore(name: 'Workshop', code: 'WS');
+    final rack = await store.saveRack(
+      storeId: st.storeId,
+      name: 'Plate Rack',
+      code: 'PR',
+    );
+    final binRaw = await store.saveBin(
+      storeId: st.storeId,
+      rackId: rack.rackId,
+      shelfLabel: 'Raw Slot',
+      binCode: 'PR-RAW',
+    );
+    final binOffcut = await store.saveBin(
+      storeId: st.storeId,
+      rackId: rack.rackId,
+      shelfLabel: 'Offcut Slot',
+      binCode: 'PR-OFF',
+    );
+
+    final parent = await store.saveNewItemWithVariant(
+      storeId: st.storeId,
+      name: 'EN-31 Block',
+      brandOrGrade: 'EN-31',
+      categoryId: 'steel_metal',
+      binId: binRaw.binId,
+      variantLabel: '1000x500x20 mm',
+      length: 1000,
+      width: 500,
+      thickness: 20,
+      dimensionUnit: DimensionUnit.mm,
+      initialQty: 2,
+      unit: StockUnit.pcs,
+      minStockAlert: 1,
+    );
+
+    // Invalid offcut bin must fail atomically without decrementing parent stock
+    await expectLater(
+      () => store.recordMovement(
+        MovementInput(
+          storeId: st.storeId,
+          itemId: parent.item.itemId,
+          variantId: parent.variant.variantId,
+          type: MovementType.outIssue,
+          quantity: 1,
+          leftoverOffcut: const OffcutDraft(
+            destinationBinId: 'missing-bin',
+            length: 450,
+            width: 200,
+            thickness: 20,
+            dimensionUnit: DimensionUnit.mm,
+          ),
+        ),
+      ),
+      throwsA(isA<MovementValidationException>()),
+    );
+    expect(store.variantById(parent.variant.variantId)?.quantity, 2);
+
+    // Stock OUT with valid leftover offcut persists child offcut & triggers auto-reorder
+    final outcome = await store.recordMovement(
+      MovementInput(
+        storeId: st.storeId,
+        itemId: parent.item.itemId,
+        variantId: parent.variant.variantId,
+        type: MovementType.outIssue,
+        quantity: 1,
+        referenceNo: 'JT-2026-208',
+        leftoverOffcut: OffcutDraft(
+          destinationBinId: binOffcut.binId,
+          length: 450,
+          width: 200,
+          thickness: 20,
+          dimensionUnit: DimensionUnit.mm,
+        ),
+      ),
+    );
+
+    expect(store.variantById(parent.variant.variantId)?.quantity, 1);
+    expect(outcome.queuedAutoReorder, isTrue);
+    expect(khata.reorderItemsForStore(st.storeId, isDone: false).length, 1);
+
+    final offcut = outcome.createdOffcutVariant;
+    expect(offcut, isNotNull);
+    expect(offcut!.stage, MaterialStage.offcut);
+    expect(offcut.sourceVariantId, parent.variant.variantId);
+    expect(offcut.binId, binOffcut.binId);
+    expect(offcut.drawingRef, 'JT-2026-208');
+    expect(offcut.length, 450);
+    expect(offcut.width, 200);
+    expect(offcut.thickness, 20);
+    expect(store.variantById(offcut.variantId)?.stage, MaterialStage.offcut);
+
+    // Multi-token normalized search finds offcut item by dims, normalized grade, and drawing ref
+    expect(
+      store
+          .searchItems(activeStoreId: st.storeId, query: '450 200 en31')
+          .single
+          .itemId,
+      parent.item.itemId,
+    );
+    expect(
+      store
+          .searchItems(activeStoreId: st.storeId, query: 'JT-2026-208')
+          .single
+          .itemId,
+      parent.item.itemId,
+    );
+    expect(
+      store
+          .searchItems(activeStoreId: st.storeId, query: 'PR-OFF')
+          .single
+          .itemId,
+      parent.item.itemId,
+    );
+  });
 }

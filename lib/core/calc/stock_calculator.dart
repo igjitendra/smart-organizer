@@ -22,6 +22,8 @@ class MovementOutcome {
   final MaterialItem? createdDestinationItem;
   final List<StockMovement> movements;
   final PartyEntry? linkedPartyEntry;
+  final bool queuedAutoReorder;
+  final SizeVariant? createdOffcutVariant;
 
   /// Creates a [MovementOutcome] holding updated variants, movements, and optional party entry.
   const MovementOutcome({
@@ -30,7 +32,31 @@ class MovementOutcome {
     this.createdDestinationItem,
     required this.movements,
     this.linkedPartyEntry,
+    this.queuedAutoReorder = false,
+    this.createdOffcutVariant,
   });
+
+  /// Returns a copy of this outcome with the given fields replaced.
+  MovementOutcome copyWith({
+    SizeVariant? updatedSourceVariant,
+    SizeVariant? destinationVariant,
+    MaterialItem? createdDestinationItem,
+    List<StockMovement>? movements,
+    PartyEntry? linkedPartyEntry,
+    bool? queuedAutoReorder,
+    SizeVariant? createdOffcutVariant,
+  }) {
+    return MovementOutcome(
+      updatedSourceVariant: updatedSourceVariant ?? this.updatedSourceVariant,
+      destinationVariant: destinationVariant ?? this.destinationVariant,
+      createdDestinationItem:
+          createdDestinationItem ?? this.createdDestinationItem,
+      movements: movements ?? this.movements,
+      linkedPartyEntry: linkedPartyEntry ?? this.linkedPartyEntry,
+      queuedAutoReorder: queuedAutoReorder ?? this.queuedAutoReorder,
+      createdOffcutVariant: createdOffcutVariant ?? this.createdOffcutVariant,
+    );
+  }
 }
 
 /// Pure-Dart domain calculator for stock openings, issues, returns, transfers, and adjustments.
@@ -538,6 +564,9 @@ abstract final class StockCalculator {
         unitRate: sourceVariant.unitRate,
         barcodeOrQr: sourceVariant.barcodeOrQr,
         photoPaths: List<String>.unmodifiable(sourceVariant.photoPaths),
+        stage: sourceVariant.stage,
+        drawingRef: sourceVariant.drawingRef,
+        sourceVariantId: sourceVariant.sourceVariantId,
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
       );

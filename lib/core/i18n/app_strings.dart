@@ -1,6 +1,7 @@
 import 'package:smart_organizer/features/khata_reorder/data/party_entry.dart';
 import 'package:smart_organizer/features/khata_reorder/data/party_profile.dart';
 import 'package:smart_organizer/features/stock/data/material_category.dart';
+import 'package:smart_organizer/features/stock/data/size_variant.dart';
 import 'package:smart_organizer/features/stock/data/stock_movement.dart';
 import 'package:smart_organizer/features/stock/data/stock_unit.dart';
 
@@ -551,6 +552,13 @@ class AppStrings {
     MovementType.transferOut => hindi ? 'ट्रांसफर बाहर' : 'Transfer Out',
     MovementType.transferIn => hindi ? 'ट्रांसफर अंदर' : 'Transfer In',
     MovementType.adjustment => hindi ? 'सुधार (Adjust)' : 'Adjust',
+  };
+
+  String stageLabel(MaterialStage stage) => switch (stage) {
+    MaterialStage.fullRaw => hindi ? 'पूरा रॉ मटेरियल' : 'Full Raw',
+    MaterialStage.offcut => hindi ? 'बचा कट पीस (Offcut)' : 'Offcut',
+    MaterialStage.inProcess => hindi ? 'प्रोसेस में' : 'In Process',
+    MaterialStage.finished => hindi ? 'तैयार माल' : 'Finished',
   };
 
   String partyRoleLabel(PartyRole role) => switch (role) {

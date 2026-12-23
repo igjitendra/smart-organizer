@@ -95,6 +95,23 @@ void main() {
     expect(variant.copyWith(quantity: 0).isOutOfStock, isTrue);
     expect(variant.copyWith(minStockAlert: 0, quantity: 0).isLowStock, isFalse);
 
+    final offcutVariant = variant.copyWith(
+      variantId: 'v-off-1',
+      stage: MaterialStage.offcut,
+      drawingRef: 'JT-2026-208',
+      sourceVariantId: 'v-parent',
+    );
+    final offcutRoundtrip = SizeVariant.fromMap(offcutVariant.toMap());
+    expect(offcutRoundtrip.stage, MaterialStage.offcut);
+    expect(offcutRoundtrip.drawingRef, 'JT-2026-208');
+    expect(offcutRoundtrip.sourceVariantId, 'v-parent');
+    expect(offcutRoundtrip.specSignature, isNot(variant.specSignature));
+    expect(offcutRoundtrip.specSignature, endsWith('|offcut'));
+    expect(
+      variant.copyWith(stage: MaterialStage.fullRaw).specSignature,
+      variant.specSignature,
+    );
+
     expect(StockUnit.pcs.displayLabel(''), 'pcs');
     expect(StockUnit.custom.displayLabel('bag'), 'bag');
     expect(StockUnit.custom.displayLabel('  '), 'unit');
@@ -196,11 +213,15 @@ void main() {
         'quantity': 'bad',
         'unit': 'unknown_unit',
         'dimensionUnit': 'invalid_dim',
+        'stage': 'invalid_stage',
         'length': 'not-a-number',
         'photoPaths': 'not-a-list',
       });
       expect(v.quantity, 0.0);
       expect(v.unit, StockUnit.pcs);
+      expect(v.stage, MaterialStage.fullRaw);
+      expect(v.drawingRef, '');
+      expect(v.sourceVariantId, '');
       expect(v.length, isNull);
       expect(v.photoPaths, isEmpty);
 
