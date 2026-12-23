@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_tokens.dart';
 import 'package:smart_organizer/core/utils/formatters.dart';
 import 'package:smart_organizer/core/widgets/express_card.dart';
+import 'package:smart_organizer/core/widgets/express_sheet_scaffold.dart';
 import 'package:smart_organizer/core/widgets/photo_viewer_page.dart';
 import 'package:smart_organizer/core/widgets/qr_code_box.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/manage_rack_bin_sheet.dart';
@@ -20,7 +21,7 @@ import 'package:smart_organizer/features/stock/widgets/item_detail_sheet.dart';
 import 'package:smart_organizer/features/stock/widgets/stock_movement_sheet.dart';
 import 'package:smart_organizer/services/pdf_report_service.dart';
 
-/// Detailed view of a [StorageBin] listing its contents, QR sticker, transfers, and safe deletion.
+/// Detailed docked sheet for a [StorageBin] listing contents, QR sticker, transfers, and safe deletion.
 class BinDetailSheet extends StatelessWidget {
   const BinDetailSheet({super.key, required this.binId});
 
@@ -30,7 +31,7 @@ class BinDetailSheet extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      showDragHandle: false,
       builder: (_) => BinDetailSheet(binId: binId),
     );
   }
@@ -119,71 +120,66 @@ class BinDetailSheet extends StatelessWidget {
 
     final bin = storeCtrl.binById(binId);
     if (bin == null) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(strings.none),
+      return ExpressSheetScaffold(
+        title: strings.binLabel,
+        primaryLabel: strings.close,
+        primaryIcon: LucideIcons.x,
+        onPrimaryPressed: () => Navigator.of(context).maybePop(),
+        child: Text(strings.none, style: TextStyle(color: tokens.muted)),
       );
     }
 
     final store = storeCtrl.storeById(bin.storeId);
     final rack = storeCtrl.rackById(bin.rackId);
     final variants = storeCtrl.variantsInBin(bin.binId, storeId: bin.storeId);
+    final code = bin.binCode.trim();
+    final shelf = bin.shelfLabel.trim();
+    final title = code.isNotEmpty && shelf.isNotEmpty && code != shelf
+        ? '$code • $shelf'
+        : (code.isNotEmpty ? code : shelf);
+    final subtitleParts = <String>[
+      if (store != null) store.name,
+      if (rack != null) rack.name,
+      if (bin.capacityNote.isNotEmpty) bin.capacityNote,
+    ];
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.78,
-      maxChildSize: 0.94,
-      minChildSize: 0.45,
-      builder: (context, scrollCtrl) => ListView(
-        controller: scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+    return ExpressSheetScaffold(
+      title: title,
+      subtitle: subtitleParts.isNotEmpty ? subtitleParts.join(' · ') : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      '${bin.binCode} • ${bin.shelfLabel}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      <String>[
-                        if (store != null) store.name,
-                        if (rack != null) rack.name,
-                        if (bin.capacityNote.isNotEmpty) bin.capacityNote,
-                      ].join(' · '),
-                      style: TextStyle(fontSize: 12.5, color: tokens.muted),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => ManageBinSheet.show(
-                  context,
-                  storeId: bin.storeId,
-                  rackId: bin.rackId,
-                  existingBin: bin,
-                ),
-                icon: const Icon(LucideIcons.pencil, size: 19),
-              ),
-              IconButton(
-                onPressed: () => _deleteBin(context, bin, storeCtrl, settings),
-                icon: Icon(
-                  LucideIcons.trash2,
-                  size: 19,
-                  color: tokens.outOfStock,
-                ),
-              ),
-            ],
+          IconButton(
+            tooltip: strings.edit,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => ManageBinSheet.show(
+              context,
+              storeId: bin.storeId,
+              rackId: bin.rackId,
+              existingBin: bin,
+            ),
+            icon: const Icon(LucideIcons.pencil, size: 18),
           ),
+          IconButton(
+            tooltip: strings.delete,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _deleteBin(context, bin, storeCtrl, settings),
+            icon: Icon(LucideIcons.trash2, size: 18, color: tokens.outOfStock),
+          ),
+        ],
+      ),
+      primaryLabel: strings.addItemInThisBinBtn,
+      primaryIcon: LucideIcons.plus,
+      onPrimaryPressed: () => AddEditItemSheet.show(
+        context,
+        initialStoreId: bin.storeId,
+        initialBinId: bin.binId,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
           if (settings.enablePhotoProofs &&
               bin.photoPaths.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
             SizedBox(
               height: 68,
               child: ListView.separated(
@@ -211,21 +207,21 @@ class BinDetailSheet extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
           ],
           if (settings.enableQrScanner) ...<Widget>[
-            const SizedBox(height: 14),
             ExpressCard(
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: <Widget>[
-                  QrCodeBox(data: bin.qrPayload, size: 94),
+                  QrCodeBox(data: bin.qrPayload, size: 92),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          bin.binCode,
+                          code.isNotEmpty ? code : shelf,
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
@@ -251,30 +247,13 @@ class BinDetailSheet extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
           ],
-          const SizedBox(height: 14),
-          Row(
-            children: <Widget>[
-              Text(
-                '${strings.binContentsTitle} (${variants.length})',
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: () => AddEditItemSheet.show(
-                  context,
-                  initialStoreId: bin.storeId,
-                  initialBinId: bin.binId,
-                ),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: Text(strings.newItemBtn),
-              ),
-            ],
+          Text(
+            '${strings.binContentsTitle} (${variants.length})',
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           if (variants.isEmpty)
             ExpressCard(
               child: Text(
