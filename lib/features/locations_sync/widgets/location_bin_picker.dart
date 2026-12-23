@@ -126,6 +126,16 @@ class _LocationBinPickerState extends State<LocationBinPicker> {
     final bins = _storeId.isEmpty
         ? const <StorageBin>[]
         : _candidateBins(ctrl, _rackId);
+    if (!widget.allowUnassignedBin && bins.isEmpty && _storeId.isNotEmpty) {
+      final storeBins = ctrl.binsForStore(_storeId);
+      if (storeBins.isNotEmpty) {
+        _binId = storeBins.first.binId;
+        if (racks.any((r) => r.rackId == storeBins.first.rackId)) {
+          _rackId = storeBins.first.rackId;
+        }
+        return;
+      }
+    }
     _binId = (!widget.allowUnassignedBin && bins.isNotEmpty)
         ? bins.first.binId
         : '';
@@ -139,12 +149,28 @@ class _LocationBinPickerState extends State<LocationBinPicker> {
     ),
   );
 
-  void _onStoreChanged(String? nextStoreId, bool hierarchy) {
+  void _onStoreChanged(
+    String? nextStoreId,
+    bool hierarchy,
+    StoreController ctrl,
+  ) {
     if (nextStoreId == null || nextStoreId == _storeId) return;
+    var nextRackId = '';
+    var nextBinId = '';
+    if (hierarchy && !widget.allowUnassignedBin) {
+      final storeBins = ctrl.binsForStore(nextStoreId);
+      if (storeBins.isNotEmpty) {
+        nextBinId = storeBins.first.binId;
+        final racks = ctrl.racksForStore(nextStoreId);
+        if (racks.any((r) => r.rackId == storeBins.first.rackId)) {
+          nextRackId = storeBins.first.rackId;
+        }
+      }
+    }
     setState(() {
       _storeId = nextStoreId;
-      _rackId = '';
-      _binId = '';
+      _rackId = nextRackId;
+      _binId = nextBinId;
     });
     _emit(hierarchy);
   }
@@ -298,7 +324,7 @@ class _LocationBinPickerState extends State<LocationBinPicker> {
             label: widget.storeLabel ?? strings.storeOrGodown,
             items: [for (final s in stores) _ddItem(s.storeId, _fmtStore(s))],
             onChanged: (v) =>
-                _onStoreChanged(v, settings.enableLocationsHierarchy),
+                _onStoreChanged(v, settings.enableLocationsHierarchy, ctrl),
           ),
           if (showHierarchy) const SizedBox(height: 10),
         ],

@@ -307,7 +307,27 @@ void main() {
       expect(find.text('रैक / अलमारी'), findsOneWidget);
       expect(find.text('शेल्फ / बिन / बॉक्स'), findsOneWidget);
 
-      // External initialStoreId/initialBinId update via didUpdateWidget syncs dropdowns
+      // External initialStoreId/initialBinId updates via didUpdateWidget sync dropdowns
+      await tester.pumpWidget(
+        buildHarness(
+          settings: settings,
+          khata: khata,
+          storeCtrl: storeCtrl,
+          initialStoreId: storeB.storeId,
+          initialBinId: '',
+          onChanged: selections.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey<String>('store-${storeB.storeId}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ValueKey<String>('bin-${storeB.storeId}--')),
+        findsOneWidget,
+      );
+
       await tester.pumpWidget(
         buildHarness(
           settings: settings,
@@ -322,6 +342,142 @@ void main() {
       expect(
         find.byKey(
           ValueKey<String>('bin-${storeA.storeId}-${rack.rackId}-${bin.binId}'),
+        ),
+        findsOneWidget,
+      );
+
+      // Tapping Unassigned after didUpdateWidget emits selection from storeA
+      final binDropdownAfterUpdate = find.byKey(
+        ValueKey<String>('bin-${storeA.storeId}-${rack.rackId}-${bin.binId}'),
+      );
+      await tester.ensureVisible(binDropdownAfterUpdate);
+      await tester.tap(binDropdownAfterUpdate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('बिना रैक (Unassigned)').last);
+      await tester.pumpAndSettle();
+      expect(selections.last.storeId, storeA.storeId);
+      expect(selections.last.rackId, rack.rackId);
+      expect(selections.last.binId, '');
+    },
+  );
+
+  testWidgets(
+    'LocationBinPicker with allowUnassignedBin false syncs first bin across store and rack switches',
+    (tester) async {
+      final settings = SettingsController()..load();
+      final khata = KhataReorderController()..load();
+      final storeCtrl = StoreController(
+        khataController: khata,
+        settingsController: settings,
+      )..load();
+
+      final storeA = await storeCtrl.createStore(name: 'Godown A', code: 'GDA');
+      final storeB = await storeCtrl.createStore(name: 'Godown B', code: 'GDB');
+      final rackA1 = await storeCtrl.saveRack(
+        storeId: storeA.storeId,
+        name: 'Rack A1',
+      );
+      final rackA2 = await storeCtrl.saveRack(
+        storeId: storeA.storeId,
+        name: 'Rack A2',
+      );
+      final rackB1 = await storeCtrl.saveRack(
+        storeId: storeB.storeId,
+        name: 'Rack B1',
+      );
+      final binA1 = await storeCtrl.saveBin(
+        storeId: storeA.storeId,
+        rackId: rackA1.rackId,
+        shelfLabel: 'Shelf A1',
+        binCode: 'A1',
+      );
+      final binA2 = await storeCtrl.saveBin(
+        storeId: storeA.storeId,
+        rackId: rackA2.rackId,
+        shelfLabel: 'Shelf A2',
+        binCode: 'A2',
+      );
+      final binB1 = await storeCtrl.saveBin(
+        storeId: storeB.storeId,
+        rackId: rackB1.rackId,
+        shelfLabel: 'Shelf B1',
+        binCode: 'B1',
+      );
+
+      final selections = <LocationSelection>[];
+      await tester.pumpWidget(
+        buildHarness(
+          settings: settings,
+          khata: khata,
+          storeCtrl: storeCtrl,
+          initialStoreId: storeA.storeId,
+          allowUnassignedBin: false,
+          onChanged: selections.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Unassigned is absent and initial bin matches Rack A1's first bin
+      expect(find.text('Unassigned'), findsNothing);
+      expect(
+        find.byKey(
+          ValueKey<String>(
+            'bin-${storeA.storeId}-${rackA1.rackId}-${binA1.binId}',
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      // Switching Rack to Rack A2 auto-selects binA2 and emits matching LocationSelection
+      final rackDropdown = find.byKey(
+        ValueKey<String>('rack-${storeA.storeId}-${rackA1.rackId}'),
+      );
+      await tester.ensureVisible(rackDropdown);
+      await tester.tap(rackDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rack A2').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        selections.last,
+        LocationSelection(
+          storeId: storeA.storeId,
+          rackId: rackA2.rackId,
+          binId: binA2.binId,
+        ),
+      );
+      expect(
+        find.byKey(
+          ValueKey<String>(
+            'bin-${storeA.storeId}-${rackA2.rackId}-${binA2.binId}',
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      // Switching Store to Godown B auto-selects Godown B's first bin and emits matching LocationSelection
+      final storeDropdown = find.byKey(
+        ValueKey<String>('store-${storeA.storeId}'),
+      );
+      await tester.ensureVisible(storeDropdown);
+      await tester.tap(storeDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Godown B (GDB)').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        selections.last,
+        LocationSelection(
+          storeId: storeB.storeId,
+          rackId: rackB1.rackId,
+          binId: binB1.binId,
+        ),
+      );
+      expect(
+        find.byKey(
+          ValueKey<String>(
+            'bin-${storeB.storeId}-${rackB1.rackId}-${binB1.binId}',
+          ),
         ),
         findsOneWidget,
       );
