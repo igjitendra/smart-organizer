@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rack frame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,28 H34 V80 H30 Z M74,28 H78 V80 H74 Z M30,52 H78 V56 H30 Z M30,74 H78 V78 H30 Z" />
+    <!-- Top shelf crates -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M37,35 H52 C53.1,35 54,35.9 54,37 V50 H37 V35 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,38 H71 C72.1,38 73,38.9 73,40 V50 H56 V38 Z" />
+    <!-- Bottom shelf crates -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,59 H55 V72 H37 Z" />
+    <path
+        android:fillColor="#BBF7D0"
+        android:pathData="M58,61 H71 V72 H58 Z" />
+</vector>

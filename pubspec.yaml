@@ -1,0 +1,38 @@
+name: smart_organizer
+description: "Smart Organizer: Offline-first Raw Material, Location, Size-Variant, Party Khata & LAN Sync app."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  archive: ^4.0.7
+  crypto: ^3.0.7
+  file_picker: ^10.3.7
+  fl_chart: ^0.69.2
+  hive_ce_flutter: ^2.3.3
+  image: '>=4.5.4 <4.11.0'
+  image_picker: ^1.1.2
+  intl: ^0.20.2
+  local_auth: ^2.3.0
+  lucide_icons_flutter: ^3.1.6
+  mobile_scanner: '>=7.1.4 <7.2.0'
+  path_provider: ^2.1.5
+  pdf: ^3.11.3
+  provider: ^6.1.5+1
+  qr: ^3.0.3
+  share_plus: ^10.1.4
+  uuid: ^4.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
