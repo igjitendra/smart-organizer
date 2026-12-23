@@ -425,6 +425,95 @@ class AppStrings {
       ? 'क्या $name और उनका पूरा खाता इतिहास हटा दें?'
       : 'Delete $name and their Khata entries?';
 
+  // Reorganization UI, Sheet Scaffolding, Setup Guide & Workshop Controls
+  String get storesAndSyncTab => hindi ? 'स्टोर व सिंक' : 'Stores & Sync';
+  String get moreSpecsLabel =>
+      hindi ? 'अतिरिक्त विवरण व माप' : 'More Specs & Options';
+  String get optionalDetailsLabel => hindi
+      ? 'वैकल्पिक विवरण (चालान, नोट, फोटो)'
+      : 'Optional Details (Challan, Note, Photo)';
+  String get filtersTitle =>
+      hindi ? 'फ़िल्टर व साइज खोज' : 'Filters & Fit Finder';
+  String get clearAllLabel => hindi ? 'सभी साफ़ करें' : 'Clear All';
+  String get applyBtn => hindi ? 'लागू करें' : 'Apply';
+  String get createRackInlineBtn => hindi ? '+ रैक' : '+ Rack';
+  String get createBinInlineBtn => hindi ? '+ बिन' : '+ Bin';
+  String get addItemInThisBinBtn =>
+      hindi ? 'इस बिन में नया सामान जोड़ें' : 'Add Item in This Bin';
+  String get autoReorderAddedMsg => hindi
+      ? 'कम स्टॉक अलर्ट: रीऑर्डर सूची में जोड़ा गया'
+      : 'Low stock alert: added to Reorder List';
+  String get tapStoreToExploreHint => hindi
+      ? 'रैक और बिन देखने के लिए ऊपर कोई स्टोर चुनें'
+      : 'Select a store above to explore its racks and bins';
+  String get viewSetupGuideTitle =>
+      hindi ? 'सेटअप और वर्कफ़्लो गाइड देखें' : 'View Setup & Workflow Guide';
+  String get viewSetupGuideSubtitle => hindi
+      ? 'स्टोर -> रैक -> बिन संरचना और फीचर कंट्रोल समझें'
+      : 'Learn Store -> Rack -> Bin flow and feature toggles';
+  String get setupGuideTitle =>
+      hindi ? 'सेटअप व वर्कफ़्लो गाइड' : 'Setup & Workflow Guide';
+  String get setupGuideHierarchyTitle => hindi
+      ? '1. स्टोर -> रैक -> शेल्फ / बिन'
+      : '1. Store -> Rack -> Shelf / Bin';
+  String get setupGuideHierarchyDesc => hindi
+      ? 'हर गोदाम या दुकान में रैक और बिन बनाएं ताकि हर मटेरियल की सटीक जगह, QR स्टिकर और स्टॉक एक जगह रहे।'
+      : 'Organize each godown or shop into racks and bins so every material, QR sticker, and quantity stays traceable.';
+  String get setupGuideFlowTitle => hindi
+      ? '2. तेज़ स्टॉक IN / OUT और कट ऑफ़कट'
+      : '2. Fast Stock IN / OUT & Offcuts';
+  String get setupGuideFlowDesc => hindi
+      ? 'सामान की आवक-निकासी, गोदाम ट्रांसफर, फोटो प्रूफ और बचे हुए कट पीस (Offcut) को तुरंत दर्ज करें।'
+      : 'Record purchases, worker issues, godown transfers, photo proofs, and leftover cut pieces in seconds.';
+  String get setupGuideControlsTitle => hindi
+      ? '3. लाइव मॉड्यूल व नियम कंट्रोल'
+      : '3. Live Module & Rule Controls';
+  String get setupGuideControlsDesc => hindi
+      ? 'सेटिंग्स में कोई भी फीचर या वर्कशॉप प्रीसेट ऑन/ऑफ करें — टैब, फ़िल्टर और फॉर्म तुरंत बदल जाएंगे।'
+      : 'Toggle features or apply Workshop/General presets in Settings — tabs, filters, and forms adapt live.';
+  String get setupGuideGotItBtn => hindi ? 'समझ गया' : 'Got It';
+  String racksCountLabel(int count) =>
+      hindi ? '$count रैक' : (count == 1 ? '1 Rack' : '$count Racks');
+  String binsCountLabel(int count) =>
+      hindi ? '$count बिन' : (count == 1 ? '1 Bin' : '$count Bins');
+  String itemsCountLabel(int count) =>
+      hindi ? '$count सामान' : (count == 1 ? '1 Item' : '$count Items');
+  String get stageSectionLabel => hindi ? 'मटेरियल स्टेज' : 'Material Stage';
+  String get drawingRefLabel =>
+      hindi ? 'ड्राइंग / जॉब नंबर (वैकल्पिक)' : 'Drawing / Job Ref (Optional)';
+  String get saveLeftoverOffcutLabel =>
+      hindi ? 'बचा हुआ कट पीस (Offcut) सेव करें' : 'Save Leftover Offcut Piece';
+  String get leftoverOffcutSavedMsg => hindi
+      ? 'बचा हुआ कट पीस नए साइज के रूप में सेव हुआ'
+      : 'Leftover offcut saved as a new variant';
+  String get fitFinderTitle => hindi
+      ? 'साइज फिट फाइंडर (L x W x T)'
+      : 'Dimension Fit Finder (L x W x T)';
+  String get fitFinderSubtitle => hindi
+      ? 'ज़रूरी माप डालें — कम से कम उतना बड़ा स्टॉक दिखेगा'
+      : 'Enter minimum dimensions to match stock that fits';
+  String get reqLengthLabel => hindi ? 'ज़रूरी लम्बाई' : 'Min Length';
+  String get reqWidthLabel => hindi ? 'ज़रूरी चौड़ाई' : 'Min Width';
+  String get reqThicknessLabel => hindi ? 'ज़रूरी मोटाई' : 'Min Thickness';
+  String get featOffcutTracking =>
+      hindi ? 'बचे कट पीस (Offcut) ट्रैकिंग' : 'Leftover Offcut Tracking';
+  String get featOffcutTrackingDesc => hindi
+      ? 'Stock OUT के समय बचे हुए छोटे पीस या रेम्नेंट को अलग से सेव करें'
+      : 'Save leftover cut pieces or remnants during Stock OUT';
+  String get featFitFinder =>
+      hindi ? 'L x W x T साइज फिट फाइंडर' : 'Dimension Fit Finder';
+  String get featFitFinderDesc => hindi
+      ? 'फ़िल्टर में ज़रूरी लम्बाई, चौड़ाई व मोटाई से सही मटेरियल खोजें'
+      : 'Filter inventory by minimum required Length, Width & Thickness';
+  String get featDrawingRef =>
+      hindi ? 'ड्राइंग / जॉब रेफरेंस टैग' : 'Drawing & Job Ref Tag';
+  String get featDrawingRefDesc => hindi
+      ? 'स्टॉक एंट्री में वर्कशॉप ड्राइंग या जॉब कार्ड नंबर जोड़ें'
+      : 'Attach workshop drawing or job card numbers on movements';
+  String get workshopPresetBtn => hindi ? 'वर्कशॉप प्रीसेट' : 'Workshop Preset';
+  String get generalPresetBtn =>
+      hindi ? 'सामान्य स्टोर प्रीसेट' : 'General Store Preset';
+
   // Helpers
   String unitLabel(StockUnit unit, [String customLabel = '']) {
     if (unit == StockUnit.custom) {
