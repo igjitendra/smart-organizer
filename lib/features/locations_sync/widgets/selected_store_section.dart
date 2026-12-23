@@ -7,6 +7,7 @@ import 'package:smart_organizer/features/locations_sync/widgets/bin_detail_sheet
 import 'package:smart_organizer/features/locations_sync/widgets/manage_rack_bin_sheet.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/manage_store_sheet.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/rack_hierarchy_card.dart';
+import 'package:smart_organizer/features/locations_sync/widgets/store_qr_scanner_sheet.dart';
 import 'package:smart_organizer/features/locations_sync/widgets/store_qr_sync_sheet.dart';
 import 'package:smart_organizer/features/reports_settings/state/settings_controller.dart';
 import 'package:smart_organizer/features/stock/data/godown_store.dart';
@@ -57,8 +58,16 @@ class SelectedStoreSection extends StatelessWidget {
     final strings = settings.strings;
     final tokens = context.tokens;
     final scheme = context.colors;
-    final summary = formatStoreSummary(store, storeCtrl, settings);
     final note = store.addressNote.trim();
+    final itemsCount = storeCtrl.itemsForScope(store.storeId).length;
+    final variantsCount = storeCtrl.variantsForScope(store.storeId).length;
+    final summary = settings.enableLocationsHierarchy
+        ? formatStoreSummary(store, storeCtrl, settings)
+        : '';
+    final subtitleText = <String>[
+      if (note.isNotEmpty) note,
+      if (summary.isNotEmpty) summary,
+    ].join(' • ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,16 +115,17 @@ class SelectedStoreSection extends StatelessWidget {
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                        Text(
-                          note.isNotEmpty ? '$note • $summary' : summary,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.muted,
+                        if (subtitleText.isNotEmpty)
+                          Text(
+                            subtitleText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.muted,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -134,11 +144,13 @@ class SelectedStoreSection extends StatelessWidget {
                       label: Text(strings.addRackBtn),
                     ),
                   OutlinedButton.icon(
-                    onPressed: () => ManageStoreSheet.show(context),
+                    onPressed: () =>
+                        ManageStoreSheet.showEditStore(context, store),
                     icon: const Icon(LucideIcons.pencil, size: 15),
                     label: Text(strings.edit),
                   ),
-                  if (settings.enableLanSync || settings.enableQrScanner)
+                  if (settings.enableLocationsHierarchy &&
+                      (settings.enableLanSync || settings.enableQrScanner))
                     OutlinedButton.icon(
                       onPressed: () => StoreQrSyncSheet.show(
                         context,
@@ -185,14 +197,60 @@ class SelectedStoreSection extends StatelessWidget {
                   strings.featLocationsDesc,
                   style: TextStyle(fontSize: 12.5, color: tokens.muted),
                 ),
-                if (onOpenSettings != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: onOpenSettings,
-                    icon: const Icon(LucideIcons.settings, size: 16),
-                    label: Text(strings.openSettings),
-                  ),
-                ],
+                const SizedBox(height: 14),
+                MiniStatRow(
+                  children: <Widget>[
+                    MiniStatTile(
+                      icon: LucideIcons.package,
+                      value: '$itemsCount',
+                      label: strings.statItems,
+                      tint: scheme.primary,
+                    ),
+                    MiniStatTile(
+                      icon: LucideIcons.layers,
+                      value: '$variantsCount',
+                      label: strings.statVariants,
+                      tint: tokens.muted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    if (settings.enableQrScanner)
+                      OutlinedButton.icon(
+                        onPressed: () => StoreQrScannerSheet.show(context),
+                        icon: const Icon(LucideIcons.qrCode, size: 15),
+                        label: Text(strings.scanQrBtn),
+                      ),
+                    if (settings.enableLanSync || settings.enableQrScanner)
+                      OutlinedButton.icon(
+                        onPressed: () => StoreQrSyncSheet.show(
+                          context,
+                          initialStoreId: store.storeId,
+                        ),
+                        icon: Icon(
+                          settings.enableLanSync
+                              ? LucideIcons.wifi
+                              : LucideIcons.qrCode,
+                          size: 15,
+                        ),
+                        label: Text(
+                          settings.enableLanSync
+                              ? strings.lanSyncBtn
+                              : strings.offlineSnapshotTab,
+                        ),
+                      ),
+                    if (onOpenSettings != null)
+                      OutlinedButton.icon(
+                        onPressed: onOpenSettings,
+                        icon: const Icon(LucideIcons.settings, size: 15),
+                        label: Text(strings.openSettings),
+                      ),
+                  ],
+                ),
               ],
             ),
           )

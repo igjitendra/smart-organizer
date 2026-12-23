@@ -134,16 +134,17 @@ class RackHierarchyCard extends StatelessWidget {
                 onPressed: onEditRack,
                 icon: const Icon(LucideIcons.pencil, size: 17),
               ),
-              IconButton(
-                tooltip: strings.delete,
-                visualDensity: VisualDensity.compact,
-                onPressed: onDeleteRack,
-                icon: Icon(
-                  LucideIcons.trash2,
-                  size: 17,
-                  color: bins.isEmpty ? tokens.outOfStock : tokens.muted,
+              if (bins.isEmpty)
+                IconButton(
+                  tooltip: strings.delete,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDeleteRack,
+                  icon: Icon(
+                    LucideIcons.trash2,
+                    size: 17,
+                    color: tokens.outOfStock,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),

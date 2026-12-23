@@ -20,6 +20,26 @@ class ManageStoreSheet extends StatefulWidget {
     );
   }
 
+  /// Opens the direct edit dialog for a specific [GodownStore].
+  static Future<void> showEditStore(
+    BuildContext context,
+    GodownStore store,
+  ) async {
+    final result = await showDialog<({String name, String code, String note})>(
+      context: context,
+      builder: (_) => _RenameStoreDialog(store: store),
+    );
+    if (result != null && context.mounted && result.name.isNotEmpty) {
+      await context.read<StoreController>().saveStore(
+        store.copyWith(
+          name: result.name,
+          code: result.code,
+          addressNote: result.note,
+        ),
+      );
+    }
+  }
+
   @override
   State<ManageStoreSheet> createState() => _ManageStoreSheetState();
 }
@@ -64,21 +84,8 @@ class _ManageStoreSheetState extends State<ManageStoreSheet> {
     }
   }
 
-  Future<void> _renameStore(GodownStore store) async {
-    final result = await showDialog<({String name, String code, String note})>(
-      context: context,
-      builder: (_) => _RenameStoreDialog(store: store),
-    );
-    if (result != null && mounted && result.name.isNotEmpty) {
-      await context.read<StoreController>().saveStore(
-        store.copyWith(
-          name: result.name,
-          code: result.code,
-          addressNote: result.note,
-        ),
-      );
-    }
-  }
+  Future<void> _renameStore(GodownStore store) =>
+      ManageStoreSheet.showEditStore(context, store);
 
   @override
   Widget build(BuildContext context) {

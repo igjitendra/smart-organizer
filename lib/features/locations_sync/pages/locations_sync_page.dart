@@ -36,7 +36,7 @@ class _LocationsSyncPageState extends State<LocationsSyncPage> {
     if (binCount > 0) {
       AppToast.show(
         context,
-        RackNotEmptyException(rack.rackId, binCount).message,
+        '${rack.name}: ${strings.binsCountLabel(binCount)}',
         isError: true,
       );
       return;
@@ -62,7 +62,13 @@ class _LocationsSyncPageState extends State<LocationsSyncPage> {
     try {
       await storeCtrl.deleteRack(rack.rackId);
     } on RackNotEmptyException catch (e) {
-      if (mounted) AppToast.show(context, e.message, isError: true);
+      if (mounted) {
+        AppToast.show(
+          context,
+          '${rack.name}: ${strings.binsCountLabel(e.binCount)}',
+          isError: true,
+        );
+      }
     }
   }
 
@@ -200,7 +206,7 @@ class _LocationsSyncPageState extends State<LocationsSyncPage> {
         : strings.storesAndSyncTab;
     final subtitle = settings.enableLocationsHierarchy
         ? strings.locationsSubtitle
-        : strings.featLocationsDesc;
+        : '${strings.storeOrGodown} (${activeStores.length})';
 
     return CustomScrollView(
       slivers: <Widget>[

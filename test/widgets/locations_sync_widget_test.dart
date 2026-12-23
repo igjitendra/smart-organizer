@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_organizer/app/theme/app_theme.dart';
 import 'package:smart_organizer/core/database/local_store.dart';
@@ -108,6 +109,31 @@ void main() {
       expect(find.text('RA-S2 • Shelf 2'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
 
+      // Non-empty rack hides delete icon; empty rack exposes delete icon.
+      expect(
+        find.descendant(
+          of: find.byType(RackHierarchyCard),
+          matching: find.byIcon(LucideIcons.trash2),
+        ),
+        findsNothing,
+      );
+      await storeCtrl.saveRack(storeId: st.storeId, name: 'Rack B', code: 'RB');
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
+
+      // Direct Edit button opens store edit dialog for the selected store.
+      final editStoreBtn = find.widgetWithText(OutlinedButton, 'Edit');
+      await tester.ensureVisible(editStoreBtn);
+      await tester.tap(editStoreBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final nameField = find.widgetWithText(TextField, 'Place / Godown Name');
+      await tester.enterText(nameField, 'Main Godown');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(storeCtrl.storeById(st.storeId)?.name, 'Main Godown');
+      expect(find.text('Main Godown'), findsOneWidget);
+
       // Tapping bin row opens BinDetailSheet with pre-bound Add Item in This Bin CTA.
       final binRowFinder = find.text('RA-S1 • Shelf 1');
       await tester.ensureVisible(binRowFinder);
@@ -144,18 +170,18 @@ void main() {
 
       expect(find.text('All Locations'), findsOneWidget);
       expect(find.byType(RackHierarchyCard), findsNothing);
-      expect(find.text('Main Store (MAIN)'), findsOneWidget);
-      expect(find.text('1 Rack • 2 Bins • 1 Item'), findsOneWidget);
+      expect(find.text('Main Godown (MAIN)'), findsOneWidget);
+      expect(find.text('2 Racks • 2 Bins • 1 Item'), findsOneWidget);
       expect(find.text('Branch Yard (YARD)'), findsOneWidget);
       expect(find.text('0 Racks • 0 Bins • 0 Items'), findsOneWidget);
 
       // Tapping a Godown card drills directly into that store.
-      final mainCard = find.text('Main Store (MAIN)');
+      final mainCard = find.text('Main Godown (MAIN)');
       await tester.ensureVisible(mainCard);
       await tester.tap(mainCard);
       await tester.pumpAndSettle();
 
-      expect(find.byType(RackHierarchyCard), findsOneWidget);
+      expect(find.byType(RackHierarchyCard), findsNWidgets(2));
       expect(find.text('Rack A'), findsOneWidget);
     },
   );
@@ -183,6 +209,15 @@ void main() {
         binCode: 'RA-S2',
       );
 
+      await storeCtrl.saveNewItemWithVariant(
+        storeId: st.storeId,
+        name: 'Copper Pipe',
+        binId: bin.binId,
+        variantLabel: '1in',
+        initialQty: 4,
+        unit: StockUnit.pcs,
+      );
+
       await settings.completeOnboarding(
         businessType: BusinessType.shop,
         businessName: 'Sharma Shop',
@@ -202,6 +237,15 @@ void main() {
 
       expect(find.text('Stores & Sync'), findsOneWidget);
       expect(find.byType(RackHierarchyCard), findsNothing);
+      // Description renders once in the flat-mode card (never duplicated in header).
+      expect(find.text(settings.strings.featLocationsDesc), findsOneWidget);
+      expect(find.text('Items'), findsOneWidget);
+      expect(find.text('Variants'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Scan QR'), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'QR & LAN Sync'),
+        findsOneWidget,
+      );
 
       // Route Bin QR directly to BinDetailSheet.
       final ctx = tester.element(find.byType(LocationsSyncPage));
