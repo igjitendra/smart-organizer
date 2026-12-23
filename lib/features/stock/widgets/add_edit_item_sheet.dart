@@ -329,8 +329,12 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (!_isEditing && stores.isNotEmpty) ...<Widget>[
+          if (!_isEditing &&
+              stores.isNotEmpty &&
+              (stores.length > 1 ||
+                  settings.enableLocationsHierarchy)) ...<Widget>[
             LocationBinPicker(
+              allowStoreSelection: stores.length > 1,
               initialStoreId: _storeId,
               initialBinId: _binId,
               onChanged: (sel) => setState(() {

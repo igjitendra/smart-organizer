@@ -83,7 +83,19 @@ void main() {
 
       final saveBtn = find.widgetWithText(FilledButton, 'Save');
       expect(saveBtn, findsOneWidget);
-      expect(tester.getRect(saveBtn).bottom, lessThanOrEqualTo(600));
+      final saveRect = tester.getRect(saveBtn);
+      expect(saveRect.bottom, lessThanOrEqualTo(600));
+      expect(find.text(settings.strings.storeOrGodown), findsNothing);
+      final initialNameField = find.widgetWithText(TextField, 'Item Name *');
+      final initialLenField = find.widgetWithText(TextField, 'Length');
+      expect(
+        tester.getRect(initialNameField).bottom,
+        lessThanOrEqualTo(saveRect.top),
+      );
+      expect(
+        tester.getRect(initialLenField).bottom,
+        lessThanOrEqualTo(saveRect.top),
+      );
       expect(
         find.widgetWithText(TextField, 'SKU / Code (Optional)'),
         findsNothing,
@@ -126,6 +138,13 @@ void main() {
       expect(variant.thickness, 15);
       expect(variant.quantity, 5);
       expect(variant.label, startsWith('64 x 20 x 15'));
+
+      await storeCtrl.createStore(name: 'Branch Yard', code: 'YARD');
+      await tester.tap(find.text('OpenSheet'));
+      await tester.pumpAndSettle();
+      expect(find.text(settings.strings.storeOrGodown), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AddEditItemSheet))).pop();
+      await tester.pumpAndSettle();
     },
   );
 
