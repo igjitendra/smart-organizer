@@ -213,6 +213,7 @@ void main() {
       await settings.setFeatureFlag('enablePartyKhata', false);
       await tester.pumpAndSettle();
       expect(find.byType(SegmentedButton<int>), findsNothing);
+      expect(find.text(settings.strings.featReorderDesc), findsOneWidget);
       expect(find.text('Reorder List'), findsOneWidget);
       expect(find.text('Welding Rods'), findsOneWidget);
       expect(find.text('Ramesh'), findsNothing);
@@ -222,7 +223,8 @@ void main() {
       await settings.setFeatureFlag('enableReorderChecklist', false);
       await tester.pumpAndSettle();
       expect(find.byType(SegmentedButton<int>), findsNothing);
-      expect(find.text('Party Khata'), findsOneWidget);
+      expect(find.text(settings.strings.featPartyKhataDesc), findsOneWidget);
+      expect(find.text('Party Khata'), findsAtLeastNWidgets(1));
       expect(find.text('Ramesh'), findsOneWidget);
       expect(find.text('Welding Rods'), findsNothing);
     },

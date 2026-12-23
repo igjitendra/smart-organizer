@@ -178,6 +178,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(SegmentedButton<int>), findsNothing);
+      expect(find.text(settings.strings.featReorderDesc), findsOneWidget);
       expect(find.text('Reorder List'), findsOneWidget);
       expect(find.byType(ReorderView), findsOneWidget);
 
